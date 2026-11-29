@@ -15,12 +15,14 @@ export interface SignSnapshot {
   starting: boolean; running: boolean; error: string; notice: string; restore: string;
   packet: StarPacketSnapshot;
 }
-export function createSign(settings: SettingsStore, roomId: () => string,
+const noRoomPacket: StarPacketSnapshot = { status: '进入直播间后自动检查星推荐红包', error: '', running: false, received: 0 };
+
+export function createSign(settings: SettingsStore, roomId: (() => string) | undefined,
   reminder: (title: string, content: string) => Promise<boolean>, startup?: Promise<boolean>) {
-  const packet = createStarPacket(settings, roomId, startup);
+  const packet = roomId && createStarPacket(settings, roomId, startup);
   let starting = !!startup;
   let pageLoaded = !startup;
-  const state = createState<SignSnapshot>({ uid: '', day: taskDay(), rows: [], tasks: [], yubaDetails: [], starting, running: false, error: '', notice: '', restore: '', packet: packet.value });
+  const state = createState<SignSnapshot>({ uid: '', day: taskDay(), rows: [], tasks: [], yubaDetails: [], starting, running: false, error: '', notice: '', restore: '', packet: packet?.value ?? noRoomPacket });
   let yuba: SignYubaController | undefined, stopped = false, notice = '';
   let yubaRow: SignRow = { id: 'yuba', label: '鱼吧签到', status: 'pending', detail: '等待登录后读取', nextAt: 0, attempts: 0 };
   let yubaDetails: string[] = [];
@@ -28,13 +30,13 @@ export function createSign(settings: SettingsStore, roomId: () => string,
     if (startup && !await startup) throw interrupted();
     await yieldToPage();
   });
-  const daily = createDailyTasks(settings, roomId, runner);
+  const daily = createDailyTasks(settings, roomId ?? (() => ''), runner);
   function publish() {
     if (stopped) return;
     const value = daily.value;
     state.set({ uid: value.uid, day: value.day, rows: [{ ...yubaRow }, ...value.rows], tasks: value.tasks,
       yubaDetails: [...yubaDetails], starting: starting && settings.value.sign.enabled,
-      running: value.running || !!yuba?.running || packet.value.running, error: value.error, notice, restore: value.restore, packet: packet.value });
+      running: value.running || !!yuba?.running || !!packet?.value.running, error: value.error, notice, restore: value.restore, packet: packet?.value ?? noRoomPacket });
   }
   function report(controller: SignYubaController, message: string) {
     const progress = controller.state, groups = Object.values(progress?.groups || {}) as any[];
@@ -61,7 +63,7 @@ export function createSign(settings: SettingsStore, roomId: () => string,
     if (pageLoaded) starting = false;
     publish();
   });
-  const stopPacket = packet.subscribe(publish);
+  const stopPacket = packet?.subscribe(publish);
   const stopSettings = settings.subscribe(value => {
     const enabled = value.sign.enabled && value.sign.yuba;
     if (enabled && !yuba) {
@@ -97,10 +99,10 @@ export function createSign(settings: SettingsStore, roomId: () => string,
         runner.submit(uid);
         diagnostics.report('sign', 'applied', '已提交手动检查请求', '检查请求');
         notice = '已提交检查请求，未完成任务将由当前调度页面处理'; publish();
-        await Promise.all([daily.run(), yuba?.wake(true), packet.run()]);
+        await Promise.all([daily.run(), yuba?.wake(true), packet?.run()]);
       } catch (cause) { notice = `检查请求提交失败：${String(cause)}`; diagnostics.report('sign', 'error', notice, '检查请求'); publish(); }
     },
-    dispose() { stopped = true; stopSettings(); stopDaily(); stopPacket(); packet.dispose(); yuba?.dispose(); daily.dispose(); runner.dispose(); },
+    dispose() { stopped = true; stopSettings(); stopDaily(); stopPacket?.(); packet?.dispose(); yuba?.dispose(); daily.dispose(); runner.dispose(); },
   };
 }
 export type SignController = ReturnType<typeof createSign>;

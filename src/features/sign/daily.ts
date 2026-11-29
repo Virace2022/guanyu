@@ -33,9 +33,26 @@ export function createDailyTasks(settings: SettingsStore, roomId: () => string, 
   let previous = JSON.stringify(settings.value.sign);
   let previousRemedy = settings.value.sign.clientRemedy;
   let active: string | undefined;
+  let fallbackRoom: { uid: string; id: string; expiresAt: number } | undefined;
   const key = () => `guanyu:daily-tasks:v1:${uid}`;
   const restoreKey = () => `guanyu:follow-restore:v1:${uid}`;
-  const taskRoom = () => roomId() || runner.room();
+  async function taskRoom(lane: Lane) {
+    const known = roomId() || runner.room();
+    if (known) return known;
+    if (fallbackRoom?.uid !== uid || fallbackRoom.expiresAt <= Date.now()) {
+      const { rooms } = await api.followPage(1);
+      current();
+      const id = rooms.find(room => /^[1-9]\d*$/.test(room.id))?.id || '';
+      fallbackRoom = { uid, id, expiresAt: Date.now() + 60000 };
+    }
+    const id = roomId() || runner.room() || fallbackRoom.id;
+    if (!id) {
+      lane.status = 'waiting';
+      lane.detail = '等待可用房间号，可打开已关注的直播间';
+      lane.nextAt = fallbackRoom.expiresAt;
+    }
+    return id;
+  }
   function current() { if (stopped || accountId() !== uid || state?.day !== taskDay()) throw interrupted(); }
   function persist() { current(); localStorage.setItem(key(), JSON.stringify(state)); }
   function publish() {
@@ -143,7 +160,7 @@ export function createDailyTasks(settings: SettingsStore, roomId: () => string, 
     summarizeFansHome(lane);
   }
   async function readLane(lane: Lane) {
-    const rid = taskRoom(); if (!rid) throw new Error('等待识别真实房间号');
+    const rid = await taskRoom(lane); if (!rid) return;
     const tasks = await api.level(rid); current(); state!.tasks = tasks;
     const task = tasks.find(task => task.taskType === 10);
     if (!task || Number(task.taskStatus) === 1 || Number(task.cur) >= Number(task.max)) {
@@ -166,7 +183,7 @@ export function createDailyTasks(settings: SettingsStore, roomId: () => string, 
     lane.nextAt = Date.now() + 60000;
   }
   async function followLane(lane: Lane) {
-    const rid = taskRoom(); if (!rid) throw new Error('等待识别真实房间号');
+    const rid = await taskRoom(lane); if (!rid) return;
     const tasks = await api.level(rid); current(); state!.tasks = tasks;
     const task = tasks.find(task => task.taskType === 7);
     if (!task || task.taskStatus === 1) { lane.status = 'done'; lane.detail = task ? '官方已确认关注任务完成' : '官方当前没有关注任务'; return; }
@@ -199,7 +216,7 @@ export function createDailyTasks(settings: SettingsStore, roomId: () => string, 
         lane.detail += '，每 5 分钟检查'; break;
       }
       case 'level': {
-        const rid = taskRoom(); if (!rid) throw new Error('等待识别真实房间号');
+        const rid = await taskRoom(lane); if (!rid) break;
         let tasks = await api.level(rid); current();
         const claimable = tasks.filter(task => task.taskStatus === 1 && task.prizeStatus === 0);
         for (const task of claimable) { await api.levelPrize(rid, task.taskId); current(); }
@@ -211,9 +228,9 @@ export function createDailyTasks(settings: SettingsStore, roomId: () => string, 
         lane.detail = `${claimable.length ? `本轮已领取 ${claimable.length} 项` : '暂无可领取等级奖励'}，每 35 秒检查`; break;
       }
       case 'star': {
-        const rid = taskRoom(); if (!rid) throw new Error('等待识别真实房间号');
         const config = await api.starConfig(); current();
         if (!config) { lane.status = 'done'; lane.detail = '官方星推当前未开放'; break; }
+        const rid = await taskRoom(lane); if (!rid) break;
         if (!lane.targets) { lane.targets = await api.starRooms(rid); lane.results ||= {}; current(); persist(); }
         const task = config.userTaskConfig.userTasks.find((task: any) => Number(task.taskType) === 5);
         const count = Math.min(Number(task?.circulation) || 0, lane.targets!.length);
@@ -263,10 +280,13 @@ export function createDailyTasks(settings: SettingsStore, roomId: () => string, 
         if (restore) await restoreFollow();
         if (!settings.value.sign.enabled || navigator.onLine === false) return;
         if (runner.take('daily')) manual = true;
-        if (manual) for (const lane of Object.values(state!.lanes)) {
-          if (lane.status !== 'done') lane.nextAt = 0;
-          if (lane.id === 'fansHome') { lane.targets = undefined; lane.status = 'pending'; lane.nextAt = 0; }
-          if (lane.id === 'client') { lane.status = 'pending'; lane.nextAt = 0; }
+        if (manual) {
+          fallbackRoom = undefined;
+          for (const lane of Object.values(state!.lanes)) {
+            if (lane.status !== 'done') lane.nextAt = 0;
+            if (lane.id === 'fansHome') { lane.targets = undefined; lane.status = 'pending'; lane.nextAt = 0; }
+            if (lane.id === 'client') { lane.status = 'pending'; lane.nextAt = 0; }
+          }
         }
         const lane = Object.values(state!.lanes).filter(lane => settings.value.sign[lane.id as SignTask] && lane.status !== 'done' && lane.nextAt <= Date.now())
           .sort((a, b) => a.nextAt - b.nextAt)[0];

@@ -10,9 +10,11 @@
 | 语言 | TypeScript 与已验证的 JS 模块，通过显式 imports 连接 |
 | 自有界面 | Svelte 5、原生控件、dialog/popover；复杂交互按需引入 Bits UI |
 | 运行入口 | `src/main.ts` → `src/core/bootstrap.ts` |
-| 运行范围 | `https://www.douyu.com/` 下以数字开头的房间路径、`/beta/*`、`/topic/*` 与 `/member/cp/getFansBadgeList` 顶层页面，首路适配在 `document-start`，常规启动等 DOM 就绪 |
+| 运行范围 | 斗鱼主站与鱼吧。直播间首路适配在 `document-start`，常规启动等 DOM 就绪 |
 
 `bootstrap.start()` 创建配置、播放器与页面状态，再连接功能控制器、设置窗口、原生入口和右键菜单，返回统一释放函数。各功能分别等待自己的宿主，房间和节点变化通过订阅或适配层观察器传递。
+
+`main.ts` 按页面分流。直播间和粉丝牌列表运行原有页面功能，其他主站页面通过 `daily-task-page.ts` 启动每日任务。鱼吧加载隐藏的主站关注页，由 `task-frame.ts` 在双方校验消息来源后启动调度，并转发提醒到鱼吧顶层。调度与主站同源，沿用原设置、进度、Web Locks 和 Cookie。其他内嵌页面跳过启动。
 
 ## 模块职责
 
@@ -161,7 +163,7 @@ flv.js 1.6.2 从固定 jsDelivr npm 地址按需加载，HLS 使用斗鱼 SDK。
 
 `sign/fan-chat.ts` 在已有账号调度页内每批处理两个持牌房间，逐房保存完成与退避状态。`tasks.ts` 读取官方 `fans/userTaskList` 的每日弹幕任务；发送前和恢复时先查状态，发送一条 `.` 后再确认。官方接收回包先保存到 `submitted`，进度延迟时不重发；确认完成后写入 `results`。全部完成后自动调度、手动检查与刷新均不再读取名单或查询进度，北京时间换日时创建新任务，不沿用昨日记录。
 
-`chat-runtime.ts` 从本页官方 Webpack/DLL 运行时按特征发现 SocketCore 和 DataCenter，收集其依赖闭包，保留官方协议、加密和心跳实现。个人中心可用缓存的公开共享库 URL 重建运行时；资源清单使用 `guanyu:chat-runtime:v1`，不保存凭据或模块编号。`chat-session.ts` 为每个房间创建隔离 iframe，仅注入该闭包与官方 polyfill，CSP 禁止图片、媒体和页面子框架。等待网关登录、初始化及签名鉴权，再在 iframe 内创建消息对象，避免官方 STT 编码器拒绝跨 realm 对象；发送确认后销毁网关、Worker 和 iframe。关闭任务、页面释放或账号变化时取消会话。 模块扫描按低优先级分段执行。观看页以共享 Web Lock 登记主房间，发送前获取同房独占锁，观看页进入时通知任务取消同房会话。延期作为等待处理，下一次尝试先核对官方进度。
+`chat-runtime.ts` 从本页官方 Webpack/DLL 运行时按特征发现 SocketCore 和 DataCenter，收集其依赖闭包，保留官方协议、加密和心跳实现。观看页发现的公开共享库 URL 可供普通页面重建运行时，资源清单使用 `guanyu:chat-runtime:v1`，不保存凭据或模块编号。`chat-session.ts` 为每个房间创建隔离 iframe，仅注入该闭包与官方 polyfill，CSP 禁止图片、媒体和页面子框架。等待网关登录、初始化及签名鉴权，再在 iframe 内创建消息对象，避免官方 STT 编码器拒绝跨 realm 对象；发送确认后销毁网关、Worker 和 iframe。关闭任务、页面释放或账号变化时取消会话。 模块扫描按低优先级分段执行。观看页以共享 Web Lock 登记主房间，发送前获取同房独占锁，观看页进入时通知任务取消同房会话。延期作为等待处理，下一次尝试先核对官方进度。
 
 `adapters/douyu/client-sign.ts` 沿用公开 H5 签到入口，封装状态、签到、补签资格与一键补签，发送时读取最新 token；今日状态使用 `sign_cnt`，连续天数使用 `sign_rd`，累计天数使用 `sign_sum`。`sign_today` 为今天不能单独证明已签。已用同账号实查 H5 与 PC 入口的签到字段和补签日历一致，运行包无需 PC 签名材料。`sign/client.ts` 负责按今日标志及日期去重、首次签到跳过补签及提交后的官方状态确认；`daily.ts` 在原客户端任务内保存今日标志、日期、连签、累计天数、剩余补签次数和检查结果。补签状态查询独立于 `sign.clientRemedy`，首次签到或关闭自动补签时仍读取并展示剩余次数；旧当天记录缺少今日标志或次数时补查一次。该偏好只控制是否自动提交补签，依赖客户端签到及总开关，关闭时取消任务持有的在途请求；重新开启后可补查原先未执行的补签，不新增独立调度队列。
 

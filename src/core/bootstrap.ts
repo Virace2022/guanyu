@@ -2,6 +2,7 @@ import { GM_registerMenuCommand, GM_unregisterMenuCommand, monkeyWindow, unsafeW
 import { observePlayer } from '../adapters/douyu/player';
 import type { FirstStreamQuality } from '../adapters/douyu/first-stream-quality';
 import { watchChatRoom } from '../adapters/douyu/chat-priority';
+import { rememberChatRuntime } from '../adapters/douyu/chat-runtime';
 import { afterPageLoad, yieldToPage } from './background-work';
 import { diagnostics } from './diagnostics';
 import { observePageTheme } from '../adapters/douyu/theme';
@@ -45,6 +46,7 @@ export function start(firstStreamQuality?: FirstStreamQuality) {
   const pageTools = createPageTools(settings, unsafeWindow), barrage = createBarrage(settings, unsafeWindow);
   const player = observePlayer(unsafeWindow), pageTheme = observePageTheme();
   const stopWatchingChat = watchChatRoom(player);
+  const stopRememberingChat = player.subscribe(({ roomId, video }) => { if (roomId && video) rememberChatRuntime(); });
   const stopTheme = connectTheme(settings, pageTheme);
   const gain = createGain(player, settings, localStorage, window);
   const teamSource = observeTeam(unsafeWindow), team = createTeam(teamSource, localStorage, window, settings, startup);
@@ -101,11 +103,11 @@ export function start(firstStreamQuality?: FirstStreamQuality) {
   const context = mountPlayerMenu(settings, actions, message => { void confirmAction('操作未完成', message, '知道了'); }, screenMenu.context);
   void startup.then(async ready => {
     if (!ready) return;
+    if (player.value.roomId) rememberChatRuntime();
     await yieldToPage(deferredStartup.signal);
     if (!deferredStartup.signal.aborted) multi.start();
   }).catch(cause => { if (!deferredStartup.signal.aborted) diagnostics.failure('多屏初始化', cause); });
   if (settings.value.debugLogs) console.info('[观鱼][基础] 初始化完成，后续日志随功能运行输出', { sameWindow: monkeyWindow === unsafeWindow });
-  function onPageHide(event: PageTransitionEvent) { if (!event.persisted) dispose(); }
   function dispose() {
     deferredStartup.abort();
     stopRuntimeLogs();
@@ -116,9 +118,7 @@ export function start(firstStreamQuality?: FirstStreamQuality) {
     removeTopBanner();
     removeRoomLayout();
     removeQuickDock(); barrage.dispose(); pageTools.dispose(); removeTeamLayout(); teamEditor.dispose(); team.dispose(); teamSource.dispose();
-    removeGainControl(); gain.dispose(); stopWatchingChat(); player.dispose(); stopTheme(); pageTheme.dispose(); settings.dispose();
-    window.removeEventListener('pagehide', onPageHide);
+    removeGainControl(); gain.dispose(); stopWatchingChat(); stopRememberingChat(); player.dispose(); stopTheme(); pageTheme.dispose(); settings.dispose();
   }
-  window.addEventListener('pagehide', onPageHide);
   return dispose;
 }

@@ -28,7 +28,7 @@ export function yieldToPage(signal?: AbortSignal): Promise<void> {
   const scheduler = (globalThis as { scheduler?: BackgroundScheduler }).scheduler;
   if (scheduler) return scheduler.postTask(() => {}, { priority: 'background', signal });
   return new Promise<void>(resolve => {
-    if (typeof requestIdleCallback === 'function') requestIdleCallback(() => resolve());
+    if (typeof requestIdleCallback === 'function') requestIdleCallback(() => resolve(), { timeout: 2000 });
     else setTimeout(resolve, 0);
   }).then(() => signal?.throwIfAborted());
 }

@@ -14,7 +14,7 @@ export function createDouyuTasks(http: TaskRequest) {
     const result = await request(path, { method: 'POST', data: new URLSearchParams({ ctn: cookie('acf_ccn') || cookie('ccn'), ...Object.fromEntries(Object.entries(data).map(([key, value]) => [key, String(value)])) }).toString() });
     assertResponse(result); return result;
   }
-  async function followPage(page: number) {
+  async function followPage(page: number): Promise<{ pages: number; rooms: TaskRoom[] }> {
     const data = await get(`/wgapi/livenc/liveweb/follow/list?sort=1&cid1=0&page=${page}`);
     if (!Array.isArray(data?.list) || !Number.isInteger(Number(data.pageCount))) throw new Error('关注名单格式异常');
     return { pages: Math.max(1, Number(data.pageCount)), rooms: data.list.map((room: any): TaskRoom => ({
