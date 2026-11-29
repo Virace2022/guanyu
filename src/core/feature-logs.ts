@@ -1,7 +1,13 @@
-import type { SettingsStore } from '../config/settings';
+import type { Settings, SettingsStore } from '../config/settings';
 import { nativeShieldChoices } from '../config/options';
 import { signTasks } from '../config/sign';
 import { diagnostics } from './diagnostics';
+
+export function syncSignLogs({ sign }: Settings) {
+  diagnostics.enable('sign', '每日任务', '任务调度', sign.enabled);
+  for (const task of signTasks) diagnostics.enable(`sign.${task.id}`, '每日任务', task.label, sign.enabled && sign[task.id]);
+  diagnostics.enable('sign.clientRemedy', '每日任务', '客户端自动补签', sign.enabled && sign.client && sign.clientRemedy);
+}
 
 export function configureFeatureLogs(settings: SettingsStore) {
   function sync() {
@@ -37,9 +43,7 @@ export function configureFeatureLogs(settings: SettingsStore) {
     options('team', '团播', { showToolbar: '团播工具条', autoRefresh: '刷新开播状态' }, preview.team);
     diagnostics.enable('menu', '右键菜单', '播放器菜单', room && saved.playerMenu.length > 0);
     diagnostics.enable('menu.roomInfo', '右键菜单', '主播配置信息', room && saved.playerMenu.includes('roomInfo'));
-    diagnostics.enable('sign', '每日任务', '任务调度', saved.sign.enabled);
-    for (const task of signTasks) diagnostics.enable(`sign.${task.id}`, '每日任务', task.label, saved.sign.enabled && saved.sign[task.id]);
-    diagnostics.enable('sign.clientRemedy', '每日任务', '客户端自动补签', saved.sign.enabled && saved.sign.client && saved.sign.clientRemedy);
+    syncSignLogs(saved);
   }
   const stopPreview = settings.runtime.subscribe(sync), stopSaved = settings.subscribe(sync);
   return () => { stopPreview(); stopSaved(); diagnostics.stop(); };

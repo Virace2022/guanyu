@@ -3,6 +3,13 @@ import type { TeamController } from '../features/team-live/controller';
 import type { MultiscreenController } from '../features/multiscreen/feature';
 import { diagnostics } from './diagnostics';
 
+export function observeSignLogs(sign: SignController) {
+  return sign.subscribe(value => {
+    diagnostics.report('sign', value.error ? 'error' : !value.uid ? 'idle' : value.running ? 'ready' : 'waiting', value.error || (!value.uid ? '等待登录，尚未执行任务' : value.running ? '本页正在执行账号任务' : '等待账号调度权、任务间隔或其他页面同步'), '调度');
+    for (const row of value.rows) if (row.status !== 'disabled') diagnostics.report(`sign.${row.id}`, row.status === 'done' ? 'applied' : row.status === 'error' ? 'error' : 'waiting', row.error || row.detail || '等待调度执行', '任务');
+  });
+}
+
 export function observeRuntimeLogs(team: TeamController, multi: MultiscreenController, sign: SignController) {
   const stops = [
     team.subscribe(value => {
@@ -20,10 +27,7 @@ export function observeRuntimeLogs(team: TeamController, multi: MultiscreenContr
         else if (value.ready) diagnostics.report('multi.quality', 'ready', '官方播放器已提供画质能力与当前档位', `房间 ${id}`);
       }
     }),
-    sign.subscribe(value => {
-      diagnostics.report('sign', value.error ? 'error' : !value.uid ? 'idle' : value.running ? 'ready' : 'waiting', value.error || (!value.uid ? '等待登录，尚未执行任务' : value.running ? '本页正在执行账号任务' : '等待账号调度权、任务间隔或其他页面同步'), '调度');
-      for (const row of value.rows) if (row.status !== 'disabled') diagnostics.report(`sign.${row.id}`, row.status === 'done' ? 'applied' : row.status === 'error' ? 'error' : 'waiting', row.error || row.detail || '等待调度执行', '任务');
-    }),
+    observeSignLogs(sign),
   ];
   return () => { for (const stop of stops) stop(); };
 }
