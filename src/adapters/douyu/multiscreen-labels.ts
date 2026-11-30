@@ -28,9 +28,8 @@ export function mountMultiscreenLabels(getNative: () => MultiScreenNative, audio
   const schedule = () => { if (!frame) frame = requestAnimationFrame(sync); };
   const observer = new MutationObserver(schedule), resize = new ResizeObserver(schedule);
 
-  function makeLabel(slot: HTMLElement, id: number, main: boolean, template: HTMLElement): Label {
-    const native = getNative(), source = main ? null : slot.querySelector<HTMLElement>('.multi-screen-nick-icon');
-    const face = source ?? template, decoration = getComputedStyle(face);
+  function makeLabel(slot: HTMLElement, id: number, main: boolean, source: HTMLElement | null, face: HTMLElement): Label {
+    const native = getNative(), decoration = getComputedStyle(face);
     const offset = { left: parseFloat(decoration.left) || 10, bottom: parseFloat(decoration.bottom) || 20 };
     const anchor = document.createElement('div'); anchor.className = 'guanyu-label-anchor'; anchor.dataset.guanyuAudioRoom = String(id);
     const hotspot = document.createElement('div'); hotspot.className = 'guanyu-label-hotspot';
@@ -182,27 +181,32 @@ export function mountMultiscreenLabels(getNative: () => MultiScreenNative, audio
     frame = 0; if (syncing) return; syncing = true;
     try {
       const native = getNative();
-      if (!enabled || !native.service || !native.core || !native.active() || !native.container?.isConnected) { diagnostics.report('multi.labels', 'idle', '等待开启官方多屏'); diagnostics.report('multi.centerLabels', 'idle', '等待开启官方多屏'); detach(true); return; }
+      const host = native.container;
+      if (!enabled || !native.service || !native.core || !native.active() || !host?.isConnected) { diagnostics.report('multi.labels', 'idle', '等待开启官方多屏'); diagnostics.report('multi.centerLabels', 'idle', '等待开启官方多屏'); detach(true); return; }
       const ids = native.order(); if (ids.length < 2) { detach(true); return; }
       if (native.service.$dragBox) return;
-      if (container && (container !== native.container || !layer?.isConnected)) detach(false);
-      const editor = document.querySelector<HTMLElement>('[class*="mutiPlayerEditPanel-"]'); if (!editor) { diagnostics.report('multi.labels', 'unmatched', '多屏已开启，未找到标签叠层锚点 [class*="mutiPlayerEditPanel-"]'); return; }
+      quality.sync(ids);
+      const overlay = document.getElementById('__h5player');
+      const barrage = overlay?.querySelector(':scope > [class^="comment-"]');
+      if (container && (container !== host || layer?.parentElement !== overlay || !layer?.isConnected)) detach(false);
       if (!layer) {
-        container = native.container; layer = document.createElement('div'); layer.className = 'guanyu-audio-layer';
-        const overlay = editor.parentElement!, barrage = overlay.querySelector<HTMLElement>(':scope > [class^="comment-"]');
-        overlay.insertBefore(layer, barrage?.nextSibling ?? editor);
-        observer.observe(container!, { subtree: true, childList: true }); resize.observe(container!);
+        if (!overlay || !barrage) { diagnostics.report('multi.labels', 'unmatched', '多屏已开启，等待 #__h5player 内的官方弹幕层'); return; }
+        container = host; layer = document.createElement('div'); layer.className = 'guanyu-audio-layer';
+        barrage.after(layer);
+        observer.observe(host, { subtree: true, childList: true }); resize.observe(host);
         const bar = document.getElementById('js-player-controlbar'); if (bar) observer.observe(bar, { subtree: true, attributes: true, attributeFilter: ['class'] });
       }
-      const slots = [...container!.children].slice(0, ids.length) as HTMLElement[], alive = new Set(slots);
-      const template = container!.querySelector<HTMLElement>('.multi-screen-nick-icon');
+      const slots = [...host.children].slice(0, ids.length) as HTMLElement[], alive = new Set(slots);
+      const template = host.querySelector<HTMLElement>('.multi-screen-nick-icon');
       for (const [index, slot] of slots.entries()) {
-        const id = ids[index], existing = labels.get(slot);
-        if (existing && (existing.id !== id || !existing.anchor.isConnected || existing.source && !existing.source.isConnected)) { existing.dispose(); labels.delete(slot); }
-        if (!labels.has(slot) && template && (id === native.roomId || slot.querySelector('.multi-screen-nick-icon'))) labels.set(slot, makeLabel(slot, id, id === native.roomId, template));
+        const id = ids[index], main = id === native.roomId, existing = labels.get(slot);
+        const source = slot.querySelector<HTMLElement>('.multi-screen-nick-icon');
+        if (existing && (existing.id !== id || !existing.anchor.isConnected || existing.source !== source)) { existing.dispose(); labels.delete(slot); }
+        const face = source ?? (main ? template : null);
+        if (!labels.has(slot) && face) labels.set(slot, makeLabel(slot, id, main, source, face));
       }
       for (const [slot, label] of labels) if (!alive.has(slot)) { label.dispose(); labels.delete(slot); }
-      quality.sync(ids); paint();
+      paint();
       diagnostics.report('multi.labels', labels.size === ids.length ? 'applied' : 'unmatched', labels.size === ids.length ? '所有画面均已挂载主播标签与统一画面菜单入口' : '部分画面缺少 .multi-screen-nick-icon 模板，继续等待官方标签');
       diagnostics.report('multi.centerLabels', labels.size === ids.length ? 'applied' : 'waiting', labels.size === ids.length ? '已按画面位置集中排列标签' : '等待所有画面的官方标签模板');
       session = true; if (!introduced && labels.size === ids.length) introduce();
