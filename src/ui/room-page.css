@@ -3,6 +3,7 @@ html.guanyu-hide-unread :is(.UserInfo .Badge, .YubaMessage .Badge, .ChatLetter-P
 .guanyu-room-duration svg, .guanyu-room-guild svg { display: block; width: 14px; height: 14px; }
 button.guanyu-backpack-entry { appearance: none; flex: none; min-height: 24px; margin-left: auto; border: 1px solid var(--front-border-color, #ddd); border-radius: 4px; padding: 2px 8px; background: var(--front-background-color, #fff); color: var(--text-light-color, #888); font: inherit; cursor: pointer; }
 button.guanyu-backpack-entry:hover { border-color: var(--guanyu-page-accent, #ff5d23); color: var(--guanyu-page-accent, #ff5d23); }
+:is(.guanyu-backpack-entry, .guanyu-glow-entry, .guanyu-month-toggle, .guanyu-last-live-close) { user-select: none; }
 button.guanyu-backpack-entry:focus-visible, .guanyu-glow-entry:focus-visible, .guanyu-month-toggle:focus-visible { outline: 2px solid var(--guanyu-page-accent, #ff5d23); outline-offset: 2px; }
 .guanyu-backpack-summary { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 0 8px; font: inherit; color: inherit; }
 .guanyu-backpack-month { --guanyu-native-icon: #bbb; --guanyu-native-icon-detail: #ededed; white-space: nowrap; }

@@ -143,7 +143,7 @@ flv.js 1.6.2 从固定 jsDelivr npm 地址按需加载，HLS 使用斗鱼 SDK。
 
 ## 页面与背包
 
-`page.ts` 管理广告、活动、聊天高度和顶栏恢复；`barrage.ts` 处理原生标记、Shadow DOM 占位及 commentFilter 转发；`quick-dock.ts` 仅在确认 `#js-player-main` 直播间宿主后挂载小鱼，负责全屏重挂载，宿主消失时撤下入口。恢复时只撤回本模块样式或仍持有的原函数，不删除官方消息队列。
+`page.ts` 管理广告、活动、聊天高度和顶栏恢复；`barrage.ts` 处理原生标记、Shadow DOM 占位及 commentFilter 转发；`quick-dock.ts` 仅在确认 `#js-player-main` 直播间宿主后挂载设置入口，负责全屏重挂载，宿主消失时撤下入口。恢复时只撤回本模块样式或仍持有的原函数，不删除官方消息队列。
 
 `gift-animation.ts` 从聊天区礼物组件定位原生动画服务，在入队前拦截大动画。礼物消息和顶部横幅沿用官方分发，关闭屏蔽或释放时恢复原函数。
 

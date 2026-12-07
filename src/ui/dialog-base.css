@@ -4,6 +4,7 @@
 *, *::before, *::after { box-sizing: border-box; }
 :where(button, input, textarea) { font: inherit; }
 button { cursor: pointer; }
+:where(button, label, select, summary, a.gy-btn) { user-select: none; }
 :where(:disabled) { opacity: .5; cursor: default; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 

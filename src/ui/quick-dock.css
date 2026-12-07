@@ -3,14 +3,15 @@
 :host([hidden]) { display: none; }
 :host([data-player-controls]) { display: inline-flex; width: var(--guanyu-ctrl-w, 32px); height: var(--guanyu-ctrl-h, 32px); margin: 0 var(--guanyu-ctrl-mr, 4px) 0 var(--guanyu-ctrl-ml, 4px); color: white; }
 * { box-sizing: border-box; }
-button { font: inherit; cursor: pointer; }
+button { font: inherit; cursor: pointer; user-select: none; }
 .dock-trigger { appearance: none; display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; margin: 0; padding: 0; border: 0; border-radius: 0; box-shadow: none; background: transparent; color: var(--accent, #ff5d23); }
 .dock-trigger span, .dock-trigger svg { display: block; width: 28px; height: 28px; }
 .dock-trigger svg { color: inherit; }
 :host([data-player-controls]) .dock-trigger { color: white; width: 100%; height: 100%; }
-:host([data-player-controls]) .dock-icon, :host([data-player-controls]) .dock-icon svg { width: 22px; height: 22px; }
+:host([data-player-controls]) .dock-icon, :host([data-player-controls]) .dock-settings { width: 32px; height: 32px; }
+:host([data-player-controls]) .dock-fish, :host(:not([data-player-controls])) .dock-settings { display: none; }
 :host([data-player-controls]) .dock-trigger:hover, :host([data-player-controls]) .dock-trigger:focus-visible { color: var(--accent, #ff5d23); }
-:host([data-player-controls]) .dock-trigger:focus-visible { outline-offset: 3px; }
+:host([data-player-controls]) .dock-trigger:focus-visible { outline: none; }
 :host(:not([data-player-controls])) .dock-trigger:hover { color: color-mix(in srgb, var(--accent, #ff5d23) 80%, black); }
 button:focus-visible { outline: 2px solid var(--accent, #ff5d23); outline-offset: 1px; }
 .dock-trigger { transition: color 120ms ease-out; }

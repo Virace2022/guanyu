@@ -15,9 +15,10 @@
 .guanyu-team-tools button { flex: none; height: 28px; padding: 0 8px; text-align: left; }
 .guanyu-team-toolbar button:hover { background: var(--bg-hover); }
 .guanyu-team-tools button[aria-pressed="true"] { border-color: transparent; background: linear-gradient(135deg, var(--accent-bright), var(--accent)); color: #fff; font-weight: 600; }
+.guanyu-team-toolbar button { user-select: none; }
 .guanyu-team-toolbar button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .guanyu-team-toolbar span { font-size: 10px; overflow-wrap: anywhere; text-align: center; }
-.guanyu-team-toolbar .guanyu-team-handle { flex: none; display: grid; place-items: center; width: 36px; height: 44px; padding: 5px; border: 1px solid var(--line); border-right: 0; border-radius: 11px 0 0 11px; background: var(--bg-surface); color: var(--accent); box-shadow: 0 4px 14px rgb(0 0 0 / 14%); pointer-events: auto; touch-action: none; user-select: none; cursor: pointer; }
+.guanyu-team-toolbar .guanyu-team-handle { flex: none; display: grid; place-items: center; width: 36px; height: 44px; padding: 5px; border: 1px solid var(--line); border-right: 0; border-radius: 11px 0 0 11px; background: var(--bg-surface); color: var(--accent); box-shadow: 0 4px 14px rgb(0 0 0 / 14%); pointer-events: auto; touch-action: none; cursor: pointer; }
 .guanyu-team-fish, .guanyu-team-fish svg { display: block; width: 24px; height: 24px; color: inherit; pointer-events: none; }
 .guanyu-team-toolbar[data-dragging="true"] .guanyu-team-handle { cursor: grabbing; }
 @media (prefers-reduced-motion: reduce) { .guanyu-team-drawer { transition: none; } }

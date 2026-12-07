@@ -24,4 +24,5 @@ p { margin: 2px 0 0; color: var(--muted); font-size: 12px; }
 button { position: absolute; top: 5px; right: -2px; display: grid; place-items: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--muted); cursor: pointer; }
 svg { width: 14px; height: 14px; flex: none; }
 button:hover { background: var(--bg-hover); color: var(--ink); }
+button { user-select: none; }
 button:focus-visible { outline: 2px solid var(--danger); outline-offset: 1px; }

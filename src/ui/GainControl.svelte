@@ -66,7 +66,11 @@
 </script>
 
 <button bind:this={trigger} class="trigger" style:--accent={appearance.accentColor} aria-label={`音量增益 ${value.amount - 100}%，点击${value.amount > 100 ? '恢复原声' : '开启增益'}`} aria-haspopup="dialog" aria-controls="guanyu-gain-popup" aria-expanded={open} aria-pressed={value.amount > 100} disabled={!value.available} title="音量增益；滚轮每格调整 5%" onpointerenter={show} onpointerleave={leave} onclick={() => { gain.toggle(); show(); }} onkeydown={event => { event.stopPropagation(); if (event.key === 'ArrowUp' || event.key === 'ArrowDown') { event.preventDefault(); show(); slider.focus({ preventScroll: true }); } else if (event.key === 'Escape') { hide(); } }}>
-  <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 10h5.5L16 6v20l-5.5-4H5zM21 14a4 4 0 0 1 0 7M25 3v6m-3-3h6" /></svg>
+  <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M5 10h5l6-4v20l-6-4H5z" />
+    <path d="M19 12a5 5 0 0 1 0 8M22 23a8 8 0 0 0 3-7" />
+    <path d="M24 6v6m-3-3h6" />
+  </svg>
 </button>
 
 <div bind:this={panel} id="guanyu-gain-popup" style:--accent={appearance.accentColor} popover="auto" role="dialog" aria-label="额外音量增强" tabindex="-1" onpointerenter={() => clearTimeout(timer)} onpointerleave={leave} onfocusout={leave} ontoggle={event => { if (event.newState === 'closed') { open = false; onOpen(false); } }} onkeydown={event => { event.stopPropagation(); if (event.key === 'Escape') { event.preventDefault(); hide(); trigger.focus({ preventScroll: true }); } }}>
