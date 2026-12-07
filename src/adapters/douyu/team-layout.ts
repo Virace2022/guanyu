@@ -205,12 +205,14 @@ export function mountTeamLayout(team: TeamController, openEditor: () => void, pl
       event.preventDefault(); event.stopPropagation(); expand(false);
       returningFocus = true; handle.focus({ preventScroll: true }); returningFocus = false;
     };
-    const button = (label: string, run: () => void) => { const node = document.createElement('button'); node.textContent = label; node.onclick = run; tools.append(node); return node; };
-    button('名单', openEditor);
-    const layout = button('分组', () => team.setGrouped(!team.value.grouped));
-    const preview = button('预览', () => { void togglePreview(); });
+    const button = (label: string, run: () => void) => { const node = document.createElement('button'); node.type = 'button'; node.textContent = label; node.onclick = run; tools.append(node); return node; };
+    button('编辑名单', openEditor);
+    const layout = button('原始布局', () => team.setGrouped(!team.value.grouped));
+    layout.setAttribute('aria-label', '分组布局');
+    const preview = button('开启预览', () => { void togglePreview(); });
+    preview.setAttribute('aria-label', '静音预览');
     const members = button('队员', () => { void togglePreview(true); });
-    const refresh = button('刷新', () => { void team.refreshStatus(); });
+    const refresh = button('刷新状态', () => { void team.refreshStatus(); });
     button('排除此活动', () => team.setDetection('exclude'));
     const status = document.createElement('span'); tools.append(status); controls = { layout, preview, members, refresh, status };
     // 工具条独立浮动，绝不插入活动的绝对定位卡片容器。
@@ -235,10 +237,15 @@ export function mountTeamLayout(team: TeamController, openEditor: () => void, pl
     if (!view.isConnected) source.native.after(view);
     if (!toolbar!.isConnected) document.body.append(toolbar!);
     toolbar!.hidden = bridge.fullscreen || !value.options.showToolbar;
-    controls.layout.textContent = value.grouped ? '原始布局' : '分组布局';
-    controls.preview.textContent = value.preview ? '关闭预览' : '开启预览';
+    controls.layout.textContent = value.grouped ? '✓ 分组布局' : '原始布局';
+    controls.layout.title = value.grouped ? '恢复原始布局' : '切换到分组布局';
+    controls.layout.setAttribute('aria-pressed', String(value.grouped));
+    controls.preview.textContent = value.preview ? '✓ 静音预览' : '开启预览';
+    controls.preview.title = value.preview ? '关闭预览' : '开启静音预览';
+    controls.preview.setAttribute('aria-pressed', String(value.preview));
     controls.members.hidden = !value.grouped || !value.preview || !bridge.owner.layout.previewGroups.some(group => group.remaining.some(id => id !== player.value.roomId));
     controls.members.textContent = value.previewMembers ? '收起队员' : '展开队员';
+    controls.members.setAttribute('aria-pressed', String(value.previewMembers));
     controls.refresh.disabled = value.refreshing;
     controls.status.textContent = value.statusError || (value.refreshing ? '刷新中…' : value.lastRefresh ? `更新于 ${new Date(value.lastRefresh).toLocaleTimeString()}` : `${source.rooms.length} 人`);
     host.classList.toggle('guanyu-team-host-enhanced', value.grouped || value.preview);

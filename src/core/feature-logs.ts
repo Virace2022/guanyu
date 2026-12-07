@@ -23,7 +23,7 @@ export function configureFeatureLogs(settings: SettingsStore) {
       ['team.detect', '团播', '名单识别'], ['team.layout', '团播', '名单布局'], ['team.preview', '团播', '成员预览'],
       ['team.hoverPreview', '团播', '原生悬停预览'],
     ]) diagnostics.enable(id!, category!, name!, room);
-    diagnostics.enable('room.api', '房间信息', '房间资料接口', room && (saved.playback.autoWebFullscreen || saved.room.duration || saved.room.guild || saved.room.lastLive));
+    diagnostics.enable('room.api', '房间信息', '房间资料接口', room);
     diagnostics.enable('backpack.api', '背包与权益', '资料接口', room && Object.entries(saved.backpack).some(([key, value]) => key !== 'glowCount' && !!value));
     options('optimization', '页面整理', { hideAds: '隐藏页面广告', hideTopBanner: '隐藏顶图', hideRoomExtras: '隐藏下方内容', hideGiftBar: '隐藏礼物栏', hidePk: '隐藏 PK 条', hideActivities: '隐藏活动浮窗', collapseChat: '收起聊天活动区', autoHideHeader: '顶栏自动显隐' }, saved.optimization);
     options('barrage', '弹幕与特效', { fans: '隐藏粉丝牌', diamond: '隐藏钻粉后缀', noble: '隐藏贵族标记', level: '隐藏等级', other: '隐藏其他标记', suffix: '隐藏弹幕后缀', enter: '隐藏进场提示' }, saved.barrage);

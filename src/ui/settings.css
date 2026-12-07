@@ -27,6 +27,8 @@
 .gy-dialog :disabled { opacity: .5; cursor: default; }
 .gy-dialog :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .gy-dialog a { text-decoration: none; }
+.gy-dialog :is(.gy-nav, .gy-row-title, .gy-row-desc, label, button) { user-select: none; }
+.gy-dialog :is(input, textarea) { user-select: auto; }
 
 .gy-header {
   position: relative;
@@ -135,11 +137,12 @@
 .gy-save-pill.error { background: var(--danger-soft); color: var(--danger); opacity: 1; transform: translateY(0); }
 
 .gy-close {
-  width: 32px; height: 32px; border: 0; border-radius: 8px;
-  background: transparent; color: var(--muted); font-size: 20px; line-height: 1;
+  width: 32px; height: 32px; padding: 0; border: 0; border-radius: 8px;
+  background: transparent; color: var(--muted);
   display: grid; place-items: center; flex: none;
 }
 .gy-close:hover { background: var(--bg-hover); color: var(--ink); }
+.gy-close svg { width: 15px; height: 15px; }
 
 /* ===== Body & Sidebar (Variant C Gradient Pill Active) ===== */
 .gy-body { flex: 1; min-height: 0; display: flex; }

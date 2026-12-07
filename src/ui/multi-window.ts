@@ -1,7 +1,8 @@
 import { mount, flushSync, unmount } from 'svelte';
 import MultiPrompt from './MultiPrompt.svelte';
 import type { MultiscreenController } from '../features/multiscreen/feature';
-import styles from './settings.css?style';
+import styles from './dialog-base.css?style';
+import picker from './multi-prompt.css?style';
 import motion from './motion.css?style';
 import scrollbars from './scrollbars.css?style';
 import { isolateKeyboard } from './modal';
@@ -14,7 +15,7 @@ export function createMultiWindow(multi: MultiscreenController) {
       if (!host || !component) {
         host = document.createElement('div'); host.id = 'guanyu-multi-window';
         const root = host.attachShadow({ mode: 'open' });
-        root.append(styles.cloneNode(true), motion.cloneNode(true), scrollbars.cloneNode(true));
+        root.append(styles.cloneNode(true), picker.cloneNode(true), motion.cloneNode(true), scrollbars.cloneNode(true));
         document.body.append(host);
         stopKeyboard = isolateKeyboard(root);
         component = mount(MultiPrompt, { target: root, props: { multi } });

@@ -6,6 +6,7 @@
   import { showModal } from './modal';
   import { bindTheme } from './theme';
   import RoomAvatar from './RoomAvatar.svelte';
+  import LineIcon from './LineIcon.svelte';
   let { multi }: { multi: MultiscreenController } = $props();
   let dialog: HTMLDialogElement, candidateList: HTMLDivElement;
   let target = $state<number | undefined>(), input = $state(''), save = $state(false), busy = $state(false), error = $state(''), opened = $state(false);
@@ -46,9 +47,12 @@
     } catch (cause) { error = String(cause instanceof Error ? cause.message : cause); }
     finally { busy = false; }
   }
-  function follow(checked: boolean) {
-    try { multi.setUseFollow(checked); error = ''; }
-    catch (cause) { error = String(cause instanceof Error ? cause.message : cause); }
+  function follow(checkbox: HTMLInputElement) {
+    try { multi.setUseFollow(checkbox.checked); error = ''; }
+    catch (cause) {
+      checkbox.checked = current.useFollow;
+      error = String(cause instanceof Error ? cause.message : cause);
+    }
   }
   onMount(() => multi.subscribe(value => { current = value; }));
 </script>
@@ -64,21 +68,27 @@
   </div>
 {/snippet}
 
-<dialog bind:this={dialog} use:bindTheme class="compact-window multi-prompt guanyu-themed" aria-labelledby="multi-prompt-title" onclose={() => { if (!dialog.open) { opened = false; request?.abort(); } }}>
-  <header class="window-header"><h2 id="multi-prompt-title">{target ? '更换直播间' : '添加多屏候选'}</h2><button class="icon-button" aria-label="关闭多屏选房" onclick={() => dialog.close()}>×</button></header>
-  <main>
-    <div class="multi-search"><input type="search" aria-label="搜索正在直播的主播" placeholder="搜索昵称、房间号或斗鱼链接" bind:value={input} /></div>
-    <div class="multi-picker-options"><label class="filter"><input type="checkbox" checked={current.useFollow} onchange={event => follow(event.currentTarget.checked)} />加入关注列表</label><label class="filter"><input type="checkbox" bind:checked={save} />保存为常用</label></div>
-    {#if error}<p class="error" role="alert">{error}</p>{/if}
+<dialog bind:this={dialog} use:bindTheme class="gy-win gy-compact multi-prompt guanyu-themed" aria-labelledby="multi-prompt-title" onclose={() => { if (!dialog.open) { opened = false; request?.abort(); } }}>
+  <header class="gy-header">
+    <h2 class="gy-title-simple" id="multi-prompt-title"><LineIcon name="multi" class="gy-title-icon" />{target !== undefined ? '更换直播间' : '添加多屏候选'}</h2>
+    <button class="gy-close" aria-label="关闭多屏选房" onclick={() => dialog.close()}><LineIcon name="close" /></button>
+  </header>
+  <main class="gy-compact-body">
+    <div class="gy-search-pill"><LineIcon name="search" /><input type="search" aria-label="搜索正在直播的主播" placeholder="搜索主播昵称、房间号或链接" bind:value={input} /></div>
+    <div class="multi-picker-options">
+      <label class="gy-check-label"><input type="checkbox" checked={current.useFollow} onchange={event => follow(event.currentTarget)} />包含关注主播</label>
+      <label class="gy-check-label"><input type="checkbox" bind:checked={save} />存为常用</label>
+    </div>
+    {#if error}<p class="gy-error" role="alert">{error}</p>{/if}
     <div bind:this={candidateList} class="multi-candidates">
       {#each groups as group (group.id)}
-        <section class="multi-candidate-section"><h3>{group.label}<small>{group.rooms.length}</small></h3>{@render tiles(group.rooms)}</section>
-      {:else}<p class="help">{input.trim() ? '候选中没有匹配的直播间' : '暂无正在直播的候选'}</p>{/each}
+        <section class="gy-section"><div class="gy-section-head"><h3>{group.label}</h3><span class="gy-tag">{group.rooms.length}</span></div>{@render tiles(group.rooms)}</section>
+      {:else}<p class="gy-help">{input.trim() ? '候选中没有匹配的直播间' : '暂无正在直播的候选'}</p>{/each}
       {#if input.trim()}
-        <section class="multi-candidate-section"><h3>斗鱼搜索<small>直播中</small></h3>
+        <section class="gy-section"><div class="gy-section-head"><h3>斗鱼搜索</h3><span class="gy-tag live">直播中</span></div>
           {@render tiles(otherRooms)}
-          {#if searching}<p class="help" role="status">正在搜索…</p>{:else if searchError}<p class="error" role="alert">{searchError}</p><button class="button" onclick={() => { if (request) void search(input.trim(), searchPage, request); }}>重试搜索</button>{:else if !otherRooms.length}<p class="help" role="status">没有其他正在直播的匹配房间</p>{/if}
-          {#if more}<button class="button multi-search-more" disabled={searching} onclick={() => { if (request) void search(input.trim(), page + 1, request); }}>加载更多</button>{/if}
+          {#if searching}<p class="gy-help" role="status">正在搜索…</p>{:else if searchError}<p class="gy-error" role="alert">{searchError}</p><button class="gy-btn sm" onclick={() => { if (request) void search(input.trim(), searchPage, request); }}>重试搜索</button>{:else if !otherRooms.length}<p class="gy-help" role="status">没有其他正在直播的匹配房间</p>{/if}
+          {#if more}<button class="gy-btn sm" disabled={searching} onclick={() => { if (request) void search(input.trim(), page + 1, request); }}>加载更多</button>{/if}
         </section>
       {/if}
     </div>

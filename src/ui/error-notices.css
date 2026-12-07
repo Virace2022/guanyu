@@ -1,5 +1,5 @@
-:host { color-scheme: light; --notice-bg: #fff; --notice-text: #25282e; --notice-muted: #555b65; --notice-line: #dedfe3; --notice-danger: #b42318; }
-:host([data-theme='dark']) { color-scheme: dark; --notice-bg: #22242a; --notice-text: #f0f1f3; --notice-muted: #c0c3cb; --notice-line: #454852; --notice-danger: #ffb4ab; }
+@import './theme.css';
+
 section {
   position: fixed;
   inset: 16px 16px auto auto;
@@ -7,20 +7,21 @@ section {
   width: min(380px, calc(100vw - 32px));
   max-height: calc(100dvh - 32px);
   margin: 0;
-  padding: 14px 16px;
+  padding: 13px 15px;
   overflow: auto;
-  border: 1px solid var(--notice-line);
-  border-radius: 8px;
-  background: var(--notice-bg);
-  color: var(--notice-text);
-  font: 14px/1.5 system-ui, 'Microsoft YaHei', sans-serif;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: linear-gradient(var(--danger), var(--danger)) left top / 3.5px 100% no-repeat var(--bg-surface);
+  color: var(--ink);
+  box-shadow: var(--shadow-win);
+  font: 13px/1.5 system-ui, "Microsoft YaHei", sans-serif;
   overflow-wrap: anywhere;
 }
-.heading { display: block; margin-bottom: 8px; color: var(--notice-danger); font-size: 15px; }
-article { position: relative; padding: 8px 28px 8px 0; }
-article + article { border-top: 1px solid var(--notice-line); }
-article strong { font-size: 13px; font-weight: 600; }
-p { margin: 5px 0 0; color: var(--notice-muted); }
-button { position: absolute; top: 4px; right: -6px; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 4px; background: transparent; color: var(--notice-muted); font: 22px/1 system-ui, sans-serif; cursor: pointer; }
-button:hover { background: color-mix(in srgb, var(--notice-text) 10%, transparent); }
-button:focus-visible { outline: 2px solid var(--notice-danger); outline-offset: 1px; }
+.heading { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; color: var(--danger); }
+article { position: relative; padding: 6px 24px 6px 0; border-top: 1px solid var(--line-subtle); }
+article strong { display: block; font-size: 12.5px; }
+p { margin: 2px 0 0; color: var(--muted); font-size: 12px; }
+button { position: absolute; top: 5px; right: -2px; display: grid; place-items: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--muted); cursor: pointer; }
+svg { width: 14px; height: 14px; flex: none; }
+button:hover { background: var(--bg-hover); color: var(--ink); }
+button:focus-visible { outline: 2px solid var(--danger); outline-offset: 1px; }

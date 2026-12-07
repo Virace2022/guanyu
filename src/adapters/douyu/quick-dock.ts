@@ -1,6 +1,7 @@
 import { isPlayerFullscreen } from './player';
 import styles from '../../ui/quick-dock-page.css?style';
 import { diagnostics } from '../../core/diagnostics';
+import { syncControlbarMetrics } from './controlbar-metrics';
 
 export function attachQuickDock(host: HTMLElement) {
   const style = styles.cloneNode(true); document.head.append(style);
@@ -32,6 +33,7 @@ export function attachQuickDock(host: HTMLElement) {
     if (host.parentElement !== target || fullscreen && host.nextElementSibling !== shield) {
       if (fullscreen) target.insertBefore(host, shield!); else target.prepend(host);
     }
+    if (fullscreen && shield) syncControlbarMetrics(host, shield);
     diagnostics.report('dock', 'applied', fullscreen ? '已挂载到播放器全屏控制栏' : native ? '已挂载到官方侧边栏' : '已挂载右下角浮动入口');
   }
   const observer = new MutationObserver(mount);

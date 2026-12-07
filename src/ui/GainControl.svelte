@@ -11,6 +11,8 @@
   let slider: HTMLInputElement;
   let open = $state(false);
   let timer: ReturnType<typeof setTimeout> | undefined;
+  const extra = $derived(value.amount - 100);
+  const readout = $derived(extra ? `+${extra}% · 原声 ${value.amount / 100} 倍` : '0% · 原声');
 
   function position() {
     if (!open) return;
@@ -67,11 +69,11 @@
   <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 10h5.5L16 6v20l-5.5-4H5zM21 14a4 4 0 0 1 0 7M25 3v6m-3-3h6" /></svg>
 </button>
 
-<div bind:this={panel} id="guanyu-gain-popup" style:--accent={appearance.accentColor} popover="auto" role="dialog" aria-label="音量增益" tabindex="-1" onpointerenter={() => clearTimeout(timer)} onpointerleave={leave} onfocusout={leave} ontoggle={event => { if (event.newState === 'closed') { open = false; onOpen(false); } }} onkeydown={event => { event.stopPropagation(); if (event.key === 'Escape') { event.preventDefault(); hide(); trigger.focus({ preventScroll: true }); } }}>
-  <div class="heading"><span>额外增益</span><output>{value.amount > 100 ? '+' : ''}{value.amount - 100}% · +{((value.amount - 100) / 100).toFixed(2)} 倍</output></div>
-  <input bind:this={slider} type="range" aria-label="额外音量增益" aria-valuetext={`额外增加 ${value.amount - 100}%，加 ${((value.amount - 100) / 100).toFixed(2)} 倍原声`} min="0" max={value.maxAmount - 100} step="1" value={value.amount - 100} disabled={!value.available || value.maxAmount === 100} oninput={event => gain.setAmount(Number(event.currentTarget.value) + 100)} />
+<div bind:this={panel} id="guanyu-gain-popup" style:--accent={appearance.accentColor} popover="auto" role="dialog" aria-label="额外音量增强" tabindex="-1" onpointerenter={() => clearTimeout(timer)} onpointerleave={leave} onfocusout={leave} ontoggle={event => { if (event.newState === 'closed') { open = false; onOpen(false); } }} onkeydown={event => { event.stopPropagation(); if (event.key === 'Escape') { event.preventDefault(); hide(); trigger.focus({ preventScroll: true }); } }}>
+  <div class="heading"><strong>额外音量增强</strong><output>{readout}</output></div>
+  <input bind:this={slider} type="range" aria-label="额外音量增强" aria-valuetext={readout} min="0" max={value.maxAmount - 100} step="1" value={extra} disabled={!value.available || value.maxAmount === 100} oninput={event => gain.setAmount(Number(event.currentTarget.value) + 100)} />
   <div class="scale"><span>0%（原声）</span><span>+{value.maxAmount - 100}%</span></div>
-  <div class="presets" role="group" aria-label="常用增益档位">{#each appearance.gainPresets as extra (extra)}<button aria-pressed={value.amount === extra + 100} disabled={!value.available || extra + 100 > value.maxAmount} title={extra + 100 > value.maxAmount ? `超出当前 +${value.maxAmount - 100}% 的增益上限，可在声音设置中调整` : extra === 0 ? '恢复原声' : `额外增加 ${(extra / 100).toFixed(2)} 倍原声`} onclick={() => gain.setAmount(extra + 100)}>{extra === 0 ? '原声' : `+${extra}%`}</button>{/each}</div>
+  <div class="presets" role="group" aria-label="常用增益档位">{#each appearance.gainPresets as preset (preset)}<button aria-pressed={extra === preset} disabled={!value.available || preset + 100 > value.maxAmount} title={preset + 100 > value.maxAmount ? `超出当前 +${value.maxAmount - 100}% 的增益上限，可在声音设置中调整` : preset === 0 ? '恢复原声' : `+${preset}% · 原声 ${(preset + 100) / 100} 倍`} onclick={() => gain.setAmount(preset + 100)}>{preset === 0 ? '原声' : `+${preset}%`}</button>{/each}</div>
   {#if !appearance.gainPresets.includes(0)}<div class="actions"><button onclick={() => gain.setAmount(100)}>恢复原声</button></div>{/if}
   <p role="status">{value.error || value.status}</p>
 </div>

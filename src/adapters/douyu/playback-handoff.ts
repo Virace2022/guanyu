@@ -1,5 +1,5 @@
 import type { PlayerStore } from './player';
-import { isMainPlayerReady, mainPlayback } from './player-actions';
+import { dispatchPlayerAction, isMainPlayerReady, mainPlayback } from './player-actions';
 import { diagnostics } from '../../core/diagnostics';
 import { alignRefreshedVideo, canHandoffVideo, limitHandoff, matchHandoffVideo, mountHandoffStatus, mountHandoffVideo, positionHandoffStatus, waitForStandby, waitFrames, withHandoffStatus } from './video-handoff';
 
@@ -68,6 +68,7 @@ export function mountPlaybackHandoff(player: PlayerStore,
   let active: Transition | undefined, root: Element | null = null, native = controls(), stopped = false;
   let boundQuality: any, boundCodec: any;
   let changeLine: ((line: Line) => any) | undefined;
+  let progress: { video: HTMLVideoElement; room: string; time: number; since: number; advancing: number; attempts: number } | undefined;
   const bindings = new Map<string, () => void>();
   const publish = (status: 'waiting' | 'applied' | 'idle' | 'error', detail: string) => diagnostics.report('playback.switch', status, detail, '交接');
   const valid = (value: Transition) => !stopped && active === value && value.room === player.value.roomId
@@ -133,10 +134,12 @@ export function mountPlaybackHandoff(player: PlayerStore,
   }
   async function execute(value: Transition, operation: Operation) {
     let request: ReturnType<typeof requests> | undefined;
+    let actionStarted = false;
     try {
       if (!value.shown) { publish('waiting', '当前画面继续播放，正在准备过渡直播流'); await prepare(value, operation); }
       request = requests();
       publish('waiting', '过渡画面持续播放，正在加载目标画面');
+      actionStarted = true;
       await operation.action();
       if (!request.state.count) { finish(value); publish('idle', '官方未开始切流，已保留当前画面'); return false; }
       const ready = () => {
@@ -150,6 +153,11 @@ export function mountPlaybackHandoff(player: PlayerStore,
     } catch (cause) {
       if (!valid(value) || value.abort.signal.aborted) { finish(value); return false; }
       const detail = cause instanceof Error ? cause.message : String(cause);
+      if (operation.refresh && !actionStarted) {
+        finish(value);
+        publish('waiting', '过渡流未就绪，直接调用官方重新载入');
+        return operation.action();
+      }
       if (value.shown && native.playback?.props.isPlay === false) { hold(value); publish('idle', '播放已暂停，恢复后继续交接'); return false; }
       if (value.shown && request?.state.count) {
         if (!operation.rollback) hold(value);
@@ -175,6 +183,7 @@ export function mountPlaybackHandoff(player: PlayerStore,
     if (active?.pending) return active.pending;
     const video = player.value.video, current = mainPlayback();
     if (!active?.held && (!canHandoffVideo(video) || !isMainPlayerReady() || current?.isAudio
+      || (operation.refresh && progress?.video === video && performance.now() - progress.since >= 4000)
       || current?.codec === 'rtc' || current?.player?.mediaHandle !== 'mse')) return operation.action();
     if (!active?.held) {
       const host = document.getElementById('js-player-video-first');
@@ -214,7 +223,8 @@ export function mountPlaybackHandoff(player: PlayerStore,
     const button = event.target.closest('#js-player-controlbar i'), reload = native.reload;
     if (button && reload && !reload.props.inVod && !reload.props.isXukanMode && clickHandler(button) === reload.clickReload) {
       event.preventDefault(); event.stopImmediatePropagation();
-      void run({ message: '正在刷新直播…', action: () => reload.clickReload(), refresh: true });
+      void Promise.resolve().then(() => run({ message: '正在刷新直播…', action: () => reload.clickReload(), refresh: true }))
+        .catch(error => { report(String(error)); publish('error', String(error)); });
       return;
     }
     const item = event.target.closest('.menu-da2a9e li');
@@ -227,6 +237,53 @@ export function mountPlaybackHandoff(player: PlayerStore,
     event.preventDefault(); event.stopImmediatePropagation();
     native.codec.hideMenu(event);
     void switchLine(line, () => handler.call(item, event));
+  }
+  function recoverStalledStream() {
+    const { video, roomId } = player.value, props = native.reload?.props;
+    if (!video || !roomId || String(props?.rid) !== roomId || props.Status !== true || props.inVod
+      || props.isXukanMode || props.isGuanboXukan || props.hostLoop) {
+      progress = undefined;
+      return;
+    }
+    const now = performance.now(), time = video.currentTime;
+    if (progress?.video !== video || progress.room !== roomId) {
+      if (video.videoWidth > 0 && time > 0) progress = { video, room: roomId, time, since: now, advancing: 0, attempts: 0 };
+      return;
+    }
+    if (time !== progress.time) {
+      progress.advancing = time > progress.time && !video.seeking && !video.paused ? progress.advancing + 1 : 0;
+      if (progress.attempts && progress.advancing >= 3) {
+        progress.attempts = 0;
+        diagnostics.report('playback.switch', 'applied', '主屏直播已恢复推进', '自动恢复');
+      }
+      progress.time = time;
+      progress.since = now;
+      return;
+    }
+    progress.advancing = 0;
+    if (document.hidden || active || video.seeking || props.isPlay !== true
+      || (video.paused && !video.error && !video.ended)
+      || document.querySelector('#__h5player [class*="closure-"]')) {
+      progress.since = now;
+      return;
+    }
+    if (progress.attempts >= 2 || now - progress.since < (progress.attempts ? 20000 : 12000)) return;
+    const current = mainPlayback(), loadAt = current?.service.constructor.loadStreamTime;
+    if (current?.player._isUpdatingSource || current?.service._isSwitching
+      || (typeof loadAt === 'number' && now - loadAt < 15000)) return;
+    progress.since = now;
+    progress.attempts++;
+    try {
+      dispatchPlayerAction({ id: 'LoadVideoNet', action: 'reloadVideo', data: [{ manual: true }] });
+      diagnostics.report('playback.switch', 'waiting', '主屏直播流持续停滞，已调用官方重新取流', '自动恢复');
+    } catch (error) {
+      diagnostics.report('playback.switch', 'error', String(error), '自动恢复');
+    }
+  }
+  function resetRecoveryClock() {
+    if (!progress) return;
+    progress.since = performance.now();
+    progress.advancing = 0;
   }
   function sync() {
     if (stopped) return;
@@ -269,7 +326,9 @@ export function mountPlaybackHandoff(player: PlayerStore,
     }
   }
   document.addEventListener('click', onPlayerClick, true);
+  document.addEventListener('visibilitychange', resetRecoveryClock);
   const stop = player.subscribe(sync), timer = setInterval(sync, 500);
+  const recoveryTimer = setInterval(recoverStalledStream, 1000);
   return {
     async refresh(action: () => Promise<void>, host: HTMLElement, roomName: string, isCurrent: () => boolean) {
       if (active?.pending) throw new Error('主画面正在交接，请稍后刷新');
@@ -277,6 +336,12 @@ export function mountPlaybackHandoff(player: PlayerStore,
       const result = await run({ message, action: () => active ? action() : withHandoffStatus(host, message, action), refresh: true, roomName, isCurrent });
       if (result === false) throw new Error(`「${roomName}」刷新未完成，可再次刷新`);
     },
-    dispose() { stopped = true; stop(); clearInterval(timer); document.removeEventListener('click', onPlayerClick, true); if (active) finish(active); bindings.forEach(restore => restore()); bindings.clear(); },
+    dispose() {
+      stopped = true; stop(); clearInterval(timer); clearInterval(recoveryTimer);
+      document.removeEventListener('click', onPlayerClick, true);
+      document.removeEventListener('visibilitychange', resetRecoveryClock);
+      if (active) finish(active);
+      bindings.forEach(restore => restore()); bindings.clear();
+    },
   };
 }

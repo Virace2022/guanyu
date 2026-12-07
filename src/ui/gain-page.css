@@ -1,3 +1,8 @@
+#js-player-controlbar [data-guanyu-gain] {
+  flex: none;
+  margin-inline: var(--guanyu-ctrl-ml, 4px) var(--guanyu-ctrl-mr, 4px);
+}
+
 #js-player-controlbar:has([data-guanyu-gain]:is([data-open="true"], :focus-within), #guanyu-quick-dock[data-player-controls]:focus-within) > [class*="ControlBar-"] {
   opacity: 1 !important;
   visibility: visible !important;

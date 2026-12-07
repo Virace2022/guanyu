@@ -1,36 +1,103 @@
 import type { SettingsStore } from '../../config/settings';
 import type { PlayerStore } from '../../adapters/douyu/player';
 import { mountRoomPage } from '../../adapters/douyu/room-page';
+import { roomPlayback } from '../../adapters/douyu/player-actions';
 import { RoomApi } from '../../adapters/douyu/rooms';
 import { createState } from '../../core/state';
 import { unsafeWindow } from '$';
 import { diagnostics } from '../../core/diagnostics';
 
+interface RoomCheck {
+  id: string;
+  busy: boolean;
+  nextAt: number;
+  live: boolean | null;
+  rss?: unknown;
+  reopen?: { start: number; at: number };
+}
+
+interface RoomDetails {
+  room_id?: string | number;
+  show_status?: string | number;
+  videoLoop?: string | number;
+  show_time?: string | number;
+  nowtime?: string | number;
+  room_biz_all?: { clubOrgName?: string; videoLoop?: string | number };
+}
+
 export function createRoomPage(settings: SettingsStore, player: PlayerStore) {
   const view = createState<{ error: string; roomId: string | null; live: boolean | null }>({ error: '', roomId: null, live: null }), dom = mountRoomPage(), api = new RoomApi();
-  let room = '', stopped = false, busy = false, nextAt = 0;
+  let room: RoomCheck | undefined;
   async function refresh() {
-    const id = player.value.roomId;
-    if (!id || stopped || busy || !(settings.value.playback.autoWebFullscreen || Object.entries(settings.value.room).some(([key, value]) => ['duration', 'guild', 'lastLive'].includes(key) && value))) return;
-    busy = true;
+    const current = room;
+    if (!current || current.busy) return;
+    const { id } = current;
+    current.busy = true;
+    current.nextAt = Date.now() + 15000;
     try {
-      const result = await api.request<any>(`/betard/${id}`);
-      if (stopped || player.value.roomId !== id) return;
-      if (!result.room) throw new Error('房间信息格式异常');
-      const data = result.room;
+      const { room: data } = await api.request<{ room?: RoomDetails }>(`/betard/${id}`, 'no-store');
+      if (room !== current) return;
+      const status = Number(data?.show_status);
+      if (!data || String(data.room_id) !== id || (status !== 1 && status !== 2)) throw new Error('房间信息格式异常');
       const page = unsafeWindow as Window & { $ROOM?: { room_id?: string | number; clubOrgName?: string } };
-      const guild = !page.$ROOM?.room_id || String(page.$ROOM.room_id) === id ? page.$ROOM?.clubOrgName ?? data.room_biz_all?.clubOrgName : data.room_biz_all?.clubOrgName;
-      const live = Number(data.show_status) === 1 && Number(data.videoLoop) !== 1;
-      dom.update({ live, start: Number(data.show_time) * 1000,
-        now: Number(data.nowtime) * 1000 || Date.now(), received: Date.now(), guild: String(guild || '').trim() });
+      const matchingPage = !page.$ROOM?.room_id || String(page.$ROOM.room_id) === id;
+      const guild = (matchingPage ? page.$ROOM?.clubOrgName : undefined) ?? data.room_biz_all?.clubOrgName;
+      const live = status === 1 && Number(data.room_biz_all?.videoLoop ?? data.videoLoop) !== 1;
+      const start = Number(data.show_time) * 1000, received = Date.now();
+      if (current.live === false && live && start > 0) current.reopen = { start, at: received + 8000 };
+      if (!live) current.reopen = undefined;
+      current.live = live;
+      current.nextAt = received + (live ? 60000 : 15000);
+      dom.update({ live, start, now: Number(data.nowtime) * 1000 || received, received, guild: String(guild || '').trim() });
       view.set({ error: '', roomId: id, live });
       diagnostics.report('room.api', 'ready', '/betard/<房间号> 已返回有效房间资料', '接口');
-    } catch (cause) { if (!stopped && player.value.roomId === id) { diagnostics.report('room.api', 'error', `/betard/<房间号>：${cause instanceof Error ? cause.message : String(cause)}`, '接口'); dom.update(); view.set({ error: cause instanceof Error ? cause.message : String(cause), roomId: id, live: null }); } }
-    finally { busy = false; nextAt = player.value.roomId === id ? Date.now() + 60000 : 0; }
+    } catch (cause) {
+      if (room !== current) return;
+      const error = cause instanceof Error ? cause.message : String(cause);
+      diagnostics.report('room.api', 'error', `/betard/<房间号>：${error}`, '接口');
+      dom.update();
+      view.set({ error, roomId: id, live: null });
+    } finally { current.busy = false; }
   }
-  const stopPlayer = player.subscribe(value => { if (room !== value.roomId) { room = value.roomId || ''; nextAt = 0; api.close(); dom.update(); view.set({ error: '', roomId: value.roomId, live: null }); void refresh(); } });
-  const stopSettings = settings.subscribe(value => { dom.apply(value.room); if (Date.now() >= nextAt) void refresh(); });
-  const timer = setInterval(() => { if (!document.hidden && Date.now() >= nextAt) void refresh(); }, 1000);
-  return { ...view, get value() { return view.value; }, refresh, dispose() { stopped = true; stopPlayer(); stopSettings(); clearInterval(timer); api.close(); dom.dispose(); } };
+  function check() {
+    const current = room;
+    if (!current || document.hidden) return;
+    const native = roomPlayback(current.id, player.value.video), now = Date.now();
+    dom.setWatchingLive(native.watchingLive);
+    if (native.rss !== current.rss) {
+      current.rss = native.rss;
+      if (native.notifiedLive && current.live !== true) current.nextAt = 0;
+    }
+    if (native.watchingLive) current.reopen = undefined;
+    const reopen = current.reopen;
+    if (reopen && now >= reopen.at) {
+      current.reopen = undefined;
+      if (view.value.live === true && native.reloadable) {
+        try {
+          const key = `guanyu:room:reopened:${current.id}`, start = String(reopen.start);
+          if (sessionStorage.getItem(key) !== start) {
+            sessionStorage.setItem(key, start);
+            location.reload();
+            return;
+          }
+        } catch (cause) { diagnostics.report('room.api', 'error', String(cause), '开播接续'); }
+      }
+    }
+    if (now >= current.nextAt) void refresh();
+  }
+  const stopPlayer = player.subscribe(({ roomId }) => {
+    if ((room?.id ?? null) === roomId) return;
+    api.close();
+    room = roomId ? { id: roomId, busy: false, nextAt: 0, live: null } : undefined;
+    dom.update();
+    dom.setWatchingLive(false);
+    view.set({ error: '', roomId, live: null });
+    void refresh();
+  });
+  const stopSettings = settings.subscribe(value => dom.apply(value.room));
+  const timer = setInterval(check, 1000);
+  return { ...view, get value() { return view.value; }, refresh, dispose() {
+    room = undefined; stopPlayer(); stopSettings(); clearInterval(timer); api.close(); dom.dispose();
+  } };
 }
 export type RoomPageController = ReturnType<typeof createRoomPage>;

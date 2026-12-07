@@ -2,6 +2,7 @@ import type { SettingsStore } from '../../config/settings';
 import { diagnostics } from '../../core/diagnostics';
 import { createIcon } from '../../ui/icons';
 import styles from '../../ui/page-controls.css?style';
+import { syncControlbarMetrics } from './controlbar-metrics';
 
 export function mountPageControls(settings: SettingsStore, togglePk: () => void, toggleGift: () => void) {
   const host = document.createElement('div'); host.id = 'guanyu-page-controls';
@@ -26,7 +27,11 @@ export function mountPageControls(settings: SettingsStore, togglePk: () => void,
     buttons[0]!.button.hidden = !pk;
     const shield = document.querySelector('#js-player-controlbar [class^="shieldSetting-"]');
     if (!shield) { host.remove(); return; }
-    if (shield.nextElementSibling !== host) shield.after(host);
+    if (shield.nextElementSibling !== host) {
+      shield.after(host);
+      syncControlbarMetrics(host, shield);
+    }
+    return shield;
   }
   const stop = settings.runtime.subscribe(value => {
     for (const { key, label, button } of buttons) {
@@ -43,7 +48,8 @@ export function mountPageControls(settings: SettingsStore, togglePk: () => void,
   function connect() {
     const next = document.getElementById('js-player-main');
     if (next !== root) { observer.disconnect(); root = next; if (root) observer.observe(root, { childList: true, subtree: true }); }
-    mount();
+    const shield = mount();
+    if (shield) syncControlbarMetrics(host, shield);
   }
   const timer = setInterval(connect, 1000); connect();
   return () => { stop(); clearInterval(timer); observer.disconnect(); host.remove(); style.parentNode?.removeChild(style); };

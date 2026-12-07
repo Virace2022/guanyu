@@ -3,11 +3,11 @@ interface RoomInfo { RoomID: string | number; NickName: string; AvatarSMall?: st
 
 export class RoomApi {
   private requests = new Set<AbortController>();
-  async request<T>(url: string): Promise<T> {
+  async request<T>(url: string, cache?: RequestCache): Promise<T> {
     const abort = new AbortController(); this.requests.add(abort);
     const timer = setTimeout(() => abort.abort(), 15000);
     try {
-      const response = await fetch(url, { credentials: 'include', signal: abort.signal });
+      const response = await fetch(url, { credentials: 'include', signal: abort.signal, cache });
       if (!response.ok) throw new Error(`房间资料请求失败（HTTP ${response.status}）`);
       return await response.json() as T;
     } finally { clearTimeout(timer); this.requests.delete(abort); }

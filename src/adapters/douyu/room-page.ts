@@ -22,6 +22,7 @@ export function mountRoomPage() {
   card.append(heading, ago, exact, close); last.append(card);
   const theme = bindTheme(card);
   let offlineHost: HTMLElement | null = null, dismissedStart = 0;
+  let watchingLive = false;
   close.onclick = () => { dismissedStart = info?.start ?? 0; last.remove(); };
   let options: RoomOptions, info: SessionInfo | undefined;
   function sync() {
@@ -43,7 +44,7 @@ export function mountRoomPage() {
       const previous = duration.isConnected ? duration : native;
       if (previous && guild.previousElementSibling !== previous) previous.after(guild);
     } else guild.remove();
-    const offline = !!options?.lastLive && !!info && !info.live && Number.isFinite(info.start) && info.start > 0;
+    const offline = !!options?.lastLive && !!info && !info.live && !watchingLive && Number.isFinite(info.start) && info.start > 0;
     const host = offline ? document.querySelector<HTMLElement>('.room-Player') : null;
     if (host !== offlineHost) { offlineHost?.classList.remove('guanyu-offline-info'); offlineHost = host; }
     offlineHost?.classList.add('guanyu-offline-info');
@@ -72,6 +73,7 @@ export function mountRoomPage() {
   return {
     apply(value: RoomOptions) { if (!options?.lastLive && value.lastLive) dismissedStart = 0; options = value; document.documentElement.classList.toggle('guanyu-hide-unread', value.hideUnread); sync(); },
     update(value?: SessionInfo) { if (value?.start !== info?.start) dismissedStart = 0; info = value; sync(); },
+    setWatchingLive(value: boolean) { if (watchingLive !== value) { watchingLive = value; sync(); } },
     dispose() { clearInterval(timer); duration.remove(); guild.remove(); last.remove(); theme.destroy(); offlineHost?.classList.remove('guanyu-offline-info'); style.parentNode?.removeChild(style); document.documentElement.classList.remove('guanyu-hide-unread'); },
   };
 }

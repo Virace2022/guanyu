@@ -2,7 +2,7 @@ import { mount, unmount, flushSync } from 'svelte';
 import GlowPrompt from './GlowPrompt.svelte';
 import type { BackpackController } from '../features/backpack/controller';
 import type { SettingsStore } from '../config/settings';
-import styles from './settings.css?style';
+import styles from './dialog-base.css?style';
 import glowStyles from './glow-prompt.css?style';
 import motion from './motion.css?style';
 import scrollbars from './scrollbars.css?style';

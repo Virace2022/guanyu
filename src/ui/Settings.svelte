@@ -17,6 +17,7 @@
   import { actionColor } from './theme';
   import type { SettingResult } from './settings-search';
   import FishIcon from './FishIcon.svelte';
+  import LineIcon from './LineIcon.svelte';
   import SettingsIcon from './SettingsIcon.svelte';
   import SettingsSearch from './SettingsSearch.svelte';
   import SettingCard from './SettingCard.svelte';
@@ -176,7 +177,7 @@
     <SettingsSearch bind:this={search} active={opened} onselect={result => { void locateSetting(result); }} />
     <span class="gy-save-pill" class:show={showFeedback} class:error={failed} title={feedback}
       role="status" aria-hidden={!showFeedback}><span>{feedback || '✓ 已自动保存'}</span></span>
-    <button class="gy-close" aria-label="关闭设置" onclick={close}>×</button>
+    <button class="gy-close" aria-label="关闭设置" onclick={close}><LineIcon name="close" /></button>
   </header>
 
   <div class="gy-body">

@@ -1,4 +1,4 @@
-.guanyu-themed {
+.guanyu-themed, :host(.guanyu-themed) {
   --accent: var(--guanyu-accent, #ff5d23);
   --accent-bright: color-mix(in srgb, var(--accent) 72%, #ffb347);
   --accent-text: color-mix(in oklab, var(--accent) 82%, #7a2200);
@@ -33,7 +33,7 @@
   color-scheme: light;
 }
 
-.guanyu-themed[data-theme="dark"] {
+.guanyu-themed[data-theme="dark"], :host(.guanyu-themed[data-theme="dark"]) {
   --accent-text: color-mix(in oklab, var(--accent) 82%, #fff);
   --accent-soft: color-mix(in srgb, var(--accent) 16%, #1c1e24);
   --accent-soft-hover: color-mix(in srgb, var(--accent) 24%, #1c1e24);

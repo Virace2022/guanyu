@@ -3,7 +3,7 @@ import type { TeamController } from '../features/team-live/controller';
 import type { SettingsStore } from '../config/settings';
 import type { Readable } from '../core/state';
 import TeamEditor from './TeamEditor.svelte';
-import styles from './settings.css?style';
+import styles from './dialog-base.css?style';
 import editorStyles from './team-editor.css?style';
 import motionStyles from './motion.css?style';
 import scrollbarStyles from './scrollbars.css?style';

@@ -1,15 +1,18 @@
 import { diagnostics, type DiagnosticError } from '../core/diagnostics';
 import { bindTheme } from './theme';
 import { isolateKeyboard } from './modal';
+import { createIcon } from './icons';
 import styles from './error-notices.css?style';
 
 export function mountErrorNotices() {
   const host = document.createElement('div'); host.id = 'guanyu-errors';
+  host.className = 'guanyu-themed';
   const root = host.attachShadow({ mode: 'open' });
   root.append(styles.cloneNode(true));
   const panel = document.createElement('section'); panel.popover = 'manual';
-  panel.setAttribute('aria-label', '观鱼错误提示');
+  panel.setAttribute('aria-label', '观鱼运行提示');
   const heading = document.createElement('strong'); heading.className = 'heading';
+  heading.append(createIcon('warning'), '观鱼运行提示');
   const list = document.createElement('div'); list.setAttribute('role', 'alert');
   panel.append(heading, list); root.append(panel); document.body.append(host);
   const theme = bindTheme(host), stopKeyboard = isolateKeyboard(root);
@@ -38,7 +41,7 @@ export function mountErrorNotices() {
       let row = rows.get(error.key);
       if (!row) {
         const node = document.createElement('article'), title = document.createElement('strong'), detail = document.createElement('p');
-        const close = document.createElement('button'); close.type = 'button'; close.textContent = '×';
+        const close = document.createElement('button'); close.type = 'button'; close.append(createIcon('close'));
         close.setAttribute('aria-label', `关闭${error.name}错误提示`);
         close.addEventListener('click', () => diagnostics.dismissError(error.key));
         node.append(title, detail, close); list.append(node);
@@ -51,7 +54,6 @@ export function mountErrorNotices() {
         row.timer = setTimeout(() => diagnostics.dismissError(error.key), 8000);
       }
     }
-    heading.textContent = `观鱼运行出错${errors.length > 1 ? `（${errors.length}）` : ''}`;
     if (errors.length && !panel.matches(':popover-open')) panel.showPopover();
     else if (!errors.length && panel.matches(':popover-open')) panel.hidePopover();
   }
