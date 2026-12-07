@@ -43,6 +43,10 @@ export const barrageFilters: SettingChoice<keyof BarrageOptions>[] = [
   { key: 'enter', label: '隐藏进场文字提示', hint: '聊天底部“谁谁谁来了”提示条' },
   { key: 'linked', label: '过滤活动与链接弹幕' },
 ];
+export const giftAnimationChoice = {
+  key: 'hideGiftAnimation', label: '屏蔽聊天区礼物大动画',
+  hint: '保留顶部送礼横幅。要显示横幅，请取消勾选下方「全部礼物特效」。',
+} satisfies SettingChoice<keyof BarrageOptions>;
 
 export const multiChoices = {
   enabled: { key: 'enabled', label: '启用官方多屏增强', hint: '普通直播间也可开启最多 4 屏，支持分路调音与画质' },
@@ -104,5 +108,5 @@ export const themes: { value: Theme; label: string }[] = [
   { value: 'light', label: '浅色模式' },
   { value: 'dark', label: '深色模式' },
 ];
-export const debugChoice = { label: '输出详细调试日志', hint: '在控制台打印状态与适配日志，报错信息始终保留' };
+export const debugChoice = { label: '输出详细调试日志', hint: '在控制台记录功能就绪和执行结果' };
 export const resetChoice = { label: '重置全部设置', hint: '恢复所有设置项为默认值（不影响已保存的团播名单）' };

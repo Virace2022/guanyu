@@ -1,4 +1,4 @@
-import { assertResponse, accountId, accountToken, requireAccount, observeAccountResponse, taskDay } from './task-request';
+import { assertResponse, accountId, accountToken, accountWaitError, requireAccount, observeAccountResponse, taskDay } from './task-request';
 import { yieldToPage } from '../../core/background-work';
 
 export interface BagGift { id: number; name: string; count: number; expiry: number; met: number; price: number; intimate: number; isValuable: number; picUrlPrefix: string; propPic?: { src: string }[] }
@@ -12,16 +12,20 @@ export class BackpackApi {
     requireAccount();
     const token = accountToken();
     const abort = new AbortController(); this.requests.add(abort);
-    const timer = setTimeout(() => abort.abort(), 15000);
+    let timedOut = false;
+    const timer = setTimeout(() => { timedOut = true; abort.abort(); }, 15000);
     try {
       const response = await fetch(path, { credentials: 'include', redirect: 'error', signal: abort.signal,
         ...(body ? { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body } : {}) });
-      if (!response.ok) throw new Error(`背包资料请求失败（HTTP ${response.status}）`);
+      if (!response.ok) throw new Error(`${path.split('?')[0]} 返回 HTTP ${response.status}`);
       if (text) return await response.text();
       const result = await response.json();
       if (!result || !('error' in result || 'status_code' in result)) throw new Error('接口未确认请求结果');
-      observeAccountResponse(result, token);
+      if (observeAccountResponse(result, token)) throw accountWaitError();
       assertResponse(result); return result.data;
+    } catch (cause) {
+      if (timedOut) throw new Error(`${path.split('?')[0]} 请求超过 15 秒未响应`);
+      throw cause;
     } finally { clearTimeout(timer); this.requests.delete(abort); }
   }
   async bag(room: string): Promise<BagGift[]> {

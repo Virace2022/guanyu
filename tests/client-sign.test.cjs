@@ -5,12 +5,12 @@ const vm = require('node:vm');
 const test = require('node:test');
 const ts = require('typescript');
 
-function load(file, imports = {}) {
+function load(file, imports = {}, globals = {}) {
   const exports = {};
   const source = ts.transpileModule(readFileSync(path.join(__dirname, '..', file), 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   }).outputText;
-  vm.runInNewContext(source, { exports, URLSearchParams, require(name) {
+  vm.runInNewContext(source, { exports, URLSearchParams, ...globals, require(name) {
     if (name in imports) return imports[name]; throw new Error(`未支持模块 ${name}`);
   } }, { filename: file });
   return exports;
@@ -80,10 +80,13 @@ test('首次签到确认后不消耗补签机会', async () => {
 });
 
 test('错误提示在后台重试时合并，关闭后不重复打扰，恢复后再次失败重新提示', () => {
-  const { diagnostics } = load('src/core/diagnostics.ts');
+  const messages = [];
+  const { diagnostics } = load('src/core/diagnostics.ts', {}, { console: { info: text => messages.push(text), error: text => messages.push(text) } });
   let errors = [];
-  diagnostics.start('test'); diagnostics.enable('sign.client', '每日任务', '客户端签到');
+  diagnostics.start('test'); diagnostics.setVerbose(true); diagnostics.enable('sign.client', '每日任务', '客户端签到');
   const stop = diagnostics.subscribeErrors(value => { errors = value; });
+  diagnostics.report('sign.client', 'waiting', '等待斗鱼登录就绪', '任务');
+  assert.equal(messages.length, 1); assert.equal(errors.length, 0);
   diagnostics.report('sign.client', 'error', '官方尚未确认客户端今日签到', '任务');
   assert.equal(errors.length, 1); assert.equal(errors[0].name, '客户端签到');
   diagnostics.report('sign.client', 'waiting', '等待重试', '任务');
@@ -93,9 +96,11 @@ test('错误提示在后台重试时合并，关闭后不重复打扰，恢复�
   diagnostics.report('sign.client', 'waiting', '等待重试', '任务');
   diagnostics.report('sign.client', 'error', '官方尚未确认客户端今日签到', '任务');
   assert.equal(errors.length, 0);
+  assert.deepEqual(messages.slice(1), ['[观鱼][每日任务][客户端签到][任务] 官方尚未确认客户端今日签到']);
   diagnostics.report('sign.client', 'applied', '今日已签', '任务');
   diagnostics.report('sign.client', 'error', '官方尚未确认客户端今日签到', '任务');
   assert.equal(errors.length, 1);
+  assert.deepEqual(messages.slice(2), ['[观鱼][每日任务][客户端签到][任务] 今日已签', '[观鱼][每日任务][客户端签到][任务] 官方尚未确认客户端今日签到']);
   diagnostics.enable('sign.client', '每日任务', '客户端签到', false); assert.equal(errors.length, 0);
   stop(); diagnostics.stop();
 });

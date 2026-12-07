@@ -2,7 +2,7 @@ import { nativeShieldChoices } from '../config/options';
 import { menuActions } from '../config/player-menu';
 import { signTasks, clientRemedyChoice } from '../config/sign';
 import {
-  activityChoices, backpackDetails, backpackGlow, backpackRights, barrageFilters, barrageMarks, debugChoice, glowCount,
+  activityChoices, backpackDetails, backpackGlow, backpackRights, barrageFilters, barrageMarks, debugChoice, giftAnimationChoice, glowCount,
   labelDisplays, layoutChoices, maxGainHint, multiChoices, playbackChoices, reminderChoices, reminderTimeLabel,
   resetChoice, roomChoices, signSwitches, teamOptions, themes, volumeWheel,
 } from './settings-options';
@@ -69,6 +69,7 @@ const catalog: SettingResult[] = [
   ...options('optimization', '弹窗与未读角标', 'room', reminderChoices),
   ...options('barrage', '聊天区徽章精简', 'barrage', barrageMarks),
   ...options('barrage', '聊天区消息过滤', 'barrage', barrageFilters),
+  ...options('barrage', '聊天区礼物', 'barrage', [giftAnimationChoice]),
   ...options('barrage', '官方特效屏蔽', 'shield', nativeShieldChoices),
   ...options('multi', '多屏状态与入口', 'multi', [multiChoices.enabled]),
   ...options('multi', '声音与标签', 'multi', [multiChoices.independentVolume]),

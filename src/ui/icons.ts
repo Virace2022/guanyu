@@ -1,6 +1,7 @@
-const giftControl = '<path d="M4 11h16v10H4zM3 7h18v4H3zM12 7v14M12 7H8a2.5 2.5 0 1 1 2.5-2.5L12 7zm0 0h4a2.5 2.5 0 1 0-2.5-2.5L12 7z"/>';
-const pkControl = '<path d="M3 18V6h4a3 3 0 0 1 0 6H3m10-6v12m7-12-7 6 7 6"/>';
-const hidden = '<path d="m3 3 18 18"/>';
+const giftControl = '<path d="M4 11v10h9M20 11v2M3 7h18v4H3zM12 7v14M12 7H8a2.5 2.5 0 1 1 2.5-2.5L12 7zm0 0h4a2.5 2.5 0 1 0-2.5-2.5L12 7z"/>';
+const pkControl = '<path d="M3 18V6h4a3 3 0 0 1 0 6H3m10-6v12m6-12-6 6 2 2"/>';
+const shown = '<path d="m15 19 3 3 5-6"/>';
+const hidden = '<circle cx="19" cy="19" r="4"/><path d="m16.2 16.2 5.6 5.6"/>';
 export const iconPaths = {
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/>',
   guild: '<path d="M12 3 4 6v6c0 5 8 9 8 9s8-4 8-9V6z"/><path d="M8 9h8m-4 0v7m-2-4h4"/>',
@@ -19,9 +20,9 @@ export const iconPaths = {
   trash: '<path d="M4 7h16m-14 0 1 14h10l1-14M9 7V4h6v3m-5 4v6m4-6v6"/>',
   check: '<path d="m5 12 4 4L19 6"/>',
   gift: '<path d="M4 11h16v10H4zM3 7h18v4H3zM12 7v14"/><path d="M12 7H8a2.5 2.5 0 1 1 2.5-2.5L12 7zm0 0h4a2.5 2.5 0 1 0-2.5-2.5L12 7z"/>',
-  giftShown: giftControl,
+  giftShown: giftControl + shown,
   giftHidden: giftControl + hidden,
-  pkShown: pkControl,
+  pkShown: pkControl + shown,
   pkHidden: pkControl + hidden,
 };
 

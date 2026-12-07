@@ -7,7 +7,6 @@ import type { TaskRunner } from '../../adapters/douyu/task-runner';
 import { checkPoints } from './points';
 import { createChatSessions, rememberChatRuntime } from '../../adapters/douyu/chat-session';
 import { runFanChat } from './fan-chat';
-import { diagnostics } from '../../core/diagnostics';
 import { createClientSignApi } from '../../adapters/douyu/client-sign';
 import { runClientSign, clientSignDetail, type ClientProgress } from './client';
 
@@ -105,12 +104,12 @@ export function createDailyTasks(settings: SettingsStore, roomId: () => string, 
       state!.lanes[task.id] || { id: task.id, label: task.label, status: 'pending', detail: '等待按间隔处理', nextAt: 0, attempts: 0 }]));
     let restoredWait = false;
     for (const lane of Object.values(state!.lanes)) {
-      let waitingLogin = lane.detail === accountWaitMessage;
+      let waitingLogin = lane.detail?.startsWith(accountWaitMessage);
       for (const [id, failure] of Object.entries(lane.failures || {})) {
-        if (failure.error === accountWaitMessage) { delete lane.failures![id]; waitingLogin = true; restoredWait = true; }
+        if (failure.error?.startsWith(accountWaitMessage)) { delete lane.failures![id]; waitingLogin = true; restoredWait = true; }
       }
       if (waitingLogin && lane.status === 'error') {
-        lane.status = 'waiting'; lane.nextAt = 0; restoredWait = true;
+        lane.status = 'waiting'; lane.nextAt = 0; lane.detail = accountWaitMessage; restoredWait = true;
       }
     }
     const clientLane = state!.lanes.client!;
@@ -301,12 +300,10 @@ export function createDailyTasks(settings: SettingsStore, roomId: () => string, 
           if (cause.interrupted) throw cause;
           current(); lane.detail = cause.message || String(cause);
           if (cause.loginRequired) {
-            waiting = true; lane.status = 'waiting'; lane.nextAt = 0;
-            diagnostics.report(`sign.${lane.id}`, 'waiting', lane.detail, '任务');
+            waiting = true; lane.status = 'waiting'; lane.nextAt = 0; lane.attempts--;
           } else {
             lane.status = 'error'; lane.nextAt = Date.now() + taskDelay(lane.attempts);
             if (lane.id === 'client' && lane.client) lane.detail = `${clientSignDetail(lane.client)}；${lane.detail}`;
-            diagnostics.report(`sign.${lane.id}`, 'error', lane.detail, '任务');
           }
         }
         persist();

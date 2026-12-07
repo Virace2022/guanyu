@@ -3,6 +3,7 @@ import styles from '../../ui/page-tools.css?style';
 import { createIcon } from '../../ui/icons';
 import { diagnostics } from '../../core/diagnostics';
 import { reportMatches, reportStyleMatches } from './diagnostics';
+import { pkBarSelector } from './pk-bar';
 
 const classes: Record<keyof OptimizationOptions, string> = {
   hideAds: 'guanyu-hide-ads',
@@ -17,6 +18,7 @@ export function mountPageTools(toggleChat: () => void) {
   const root = document.documentElement;
   const style = styles.cloneNode(true) as HTMLStyleElement;
   style.id = 'guanyu-page-tools-style';
+  style.append(`\nhtml.${classes.hidePk} ${pkBarSelector} { display: none !important; }\n`);
   document.head.append(style);
   let options: OptimizationOptions;
   let rank: Element | null = null;

@@ -18,21 +18,24 @@ function load(file, imports = {}, globals = {}) {
   return exports;
 }
 const core = load('src/core/state.ts');
+const { accountWaitError, accountWaitMessage, isAccountWait } = load('src/adapters/douyu/account.ts', { $: {} });
 async function flush() { for (let index = 0; index < 20; index++) await Promise.resolve(); }
 
-async function session(donate = async () => {}) {
+async function session(donate = async () => {}, beforeBag = () => {}) {
   let uid = 'first';
-  const donations = [], storage = new Map();
+  let ready = true;
+  const donations = [], storage = new Map(), reported = [];
   const settings = core.createState({ backpack: { details: false, badgeDays: false, pocket: false, vipExpiry: false, monthCost: false, glow: true, glowCount: 1 } });
   const player = core.createState({ roomId: '99' });
   const { createBackpack } = load('src/features/backpack/controller.ts', {
     '../../core/state': core,
     '../../core/background-work': { async yieldToPage() {} },
-    '../../adapters/douyu/task-request': { accountId: () => uid, accountReady: () => true, retryAccount() {}, taskDay: () => '2026-11-06' },
+    '../../adapters/douyu/task-request': { accountId: () => uid, accountReady: () => ready, accountWaitMessage, isAccountWait, retryAccount() {}, taskDay: () => '2026-11-06' },
+    '../../core/diagnostics': { diagnostics: { report(...args) { reported.push(args); } } },
     '../../adapters/douyu/backpack-page': { mountBackpackPage: () => ({ apply() {}, update() {}, dispose() {} }) },
     '../../adapters/douyu/rooms': { RoomApi: class { async info() { return []; } close() {} } },
     '../../adapters/douyu/backpack-api': { BackpackApi: class {
-      async bag() { return [{ id: 2358, name: '钻粉荧光棒', count: 12 }]; }
+      async bag() { beforeBag(() => { ready = false; }); return [{ id: 2358, name: '钻粉荧光棒', count: 12 }]; }
       async badges() { return [{ id: '1', name: '甲' }, { id: '2', name: '乙' }]; }
       async donate(gift, count, room) { donations.push({ gift, count, room }); return donate(room); }
       close() {}
@@ -46,8 +49,32 @@ async function session(donate = async () => {}) {
   const backpack = createBackpack(settings, player, () => {}, () => {});
   await flush();
   await backpack.prepare(2);
-  return { backpack, donations, settings, changeAccount() { uid = 'second'; player.set({ roomId: '100' }); } };
+  return { backpack, donations, settings, reported, login() { ready = true; }, changeAccount() { uid = 'second'; player.set({ roomId: '100' }); } };
 }
+
+test('背包读取期间登录态失效只进入等待，就绪后继续读取，真实接口错误仍报告房间与原因', async () => {
+  let failure;
+  const { backpack, reported, login } = await session(undefined, loseLogin => {
+    if (!failure) return;
+    if (isAccountWait(failure)) loseLogin();
+    throw failure;
+  });
+  try {
+    failure = accountWaitError();
+    await backpack.refresh();
+    assert.equal(backpack.value.waitingForLogin, true);
+    assert.equal(backpack.value.loading, false);
+    assert.equal(backpack.value.error, '');
+    assert.equal(reported.filter(([, status]) => status === 'error').length, 0);
+    login(); failure = undefined;
+    await backpack.refresh();
+    assert.equal(backpack.value.waitingForLogin, false);
+    assert.equal(backpack.value.gifts[0].count, 12);
+    failure = new Error('接口 HTTP 503');
+    await backpack.refresh();
+    assert.ok(reported.some(([id, status, detail, stage]) => id === 'backpack.api' && status === 'error' && stage === '背包' && /房间 99.*HTTP 503/.test(detail)));
+  } finally { backpack.dispose(); }
+});
 
 test('数量修改更新已展示的计划，0 根按库存平均分配', async () => {
   const { backpack } = await session();

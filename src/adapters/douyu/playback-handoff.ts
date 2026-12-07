@@ -68,7 +68,7 @@ export function mountPlaybackHandoff(player: PlayerStore,
   let active: Transition | undefined, root: Element | null = null, native = controls(), stopped = false;
   let boundQuality: any, boundCodec: any;
   let changeLine: ((line: Line) => any) | undefined;
-  let progress: { video: HTMLVideoElement; room: string; time: number; since: number; advancing: number; attempts: number } | undefined;
+  let progress: { video: HTMLVideoElement; room: string; time: number; since: number; advancing: number; attempts: number; failure?: string } | undefined;
   const bindings = new Map<string, () => void>();
   const publish = (status: 'waiting' | 'applied' | 'idle' | 'error', detail: string) => diagnostics.report('playback.switch', status, detail, '交接');
   const valid = (value: Transition) => !stopped && active === value && value.room === player.value.roomId
@@ -254,7 +254,8 @@ export function mountPlaybackHandoff(player: PlayerStore,
       progress.advancing = time > progress.time && !video.seeking && !video.paused ? progress.advancing + 1 : 0;
       if (progress.attempts && progress.advancing >= 3) {
         progress.attempts = 0;
-        diagnostics.report('playback.switch', 'applied', '主屏直播已恢复推进', '自动恢复');
+        progress.failure = undefined;
+        diagnostics.report('playback.switch', 'applied', `房间 ${roomId} 主屏已恢复播放`, '自动恢复');
       }
       progress.time = time;
       progress.since = now;
@@ -267,17 +268,22 @@ export function mountPlaybackHandoff(player: PlayerStore,
       progress.since = now;
       return;
     }
-    if (progress.attempts >= 2 || now - progress.since < (progress.attempts ? 20000 : 12000)) return;
+    if (now - progress.since < (progress.attempts ? 20000 : 12000)) return;
     const current = mainPlayback(), loadAt = current?.service.constructor.loadStreamTime;
     if (current?.player._isUpdatingSource || current?.service._isSwitching
       || (typeof loadAt === 'number' && now - loadAt < 15000)) return;
+    if (progress.attempts >= 2) {
+      const detail = progress.failure ? `最后一次重新取流未发出：${progress.failure}` : '最后一次重新取流后 20 秒内画面未推进';
+      diagnostics.report('playback.switch', 'error', `房间 ${roomId} 主屏卡住，已尝试 2 次自动恢复。${detail}`, '自动恢复');
+      return;
+    }
     progress.since = now;
     progress.attempts++;
     try {
       dispatchPlayerAction({ id: 'LoadVideoNet', action: 'reloadVideo', data: [{ manual: true }] });
-      diagnostics.report('playback.switch', 'waiting', '主屏直播流持续停滞，已调用官方重新取流', '自动恢复');
+      progress.failure = undefined;
     } catch (error) {
-      diagnostics.report('playback.switch', 'error', String(error), '自动恢复');
+      progress.failure = error instanceof Error ? error.message : String(error);
     }
   }
   function resetRecoveryClock() {

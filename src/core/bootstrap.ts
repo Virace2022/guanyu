@@ -1,4 +1,4 @@
-import { GM_registerMenuCommand, GM_unregisterMenuCommand, monkeyWindow, unsafeWindow } from '$';
+import { GM_registerMenuCommand, GM_unregisterMenuCommand, unsafeWindow } from '$';
 import { observePlayer } from '../adapters/douyu/player';
 import type { FirstStreamQuality } from '../adapters/douyu/first-stream-quality';
 import { watchChatRoom } from '../adapters/douyu/chat-priority';
@@ -107,7 +107,6 @@ export function start(firstStreamQuality?: FirstStreamQuality) {
     await yieldToPage(deferredStartup.signal);
     if (!deferredStartup.signal.aborted) multi.start();
   }).catch(cause => { if (!deferredStartup.signal.aborted) diagnostics.failure('多屏初始化', cause); });
-  if (settings.value.debugLogs) console.info('[观鱼][基础] 初始化完成，后续日志随功能运行输出', { sameWindow: monkeyWindow === unsafeWindow });
   function dispose() {
     deferredStartup.abort();
     stopRuntimeLogs();

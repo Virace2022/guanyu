@@ -1,4 +1,4 @@
-import { assertResponse, cookie, responseError, requireAccount, accountToken, observeAccountResponse } from './task-request';
+import { assertResponse, cookie, responseError, requireAccount, accountToken, accountWaitError, observeAccountResponse } from './task-request';
 
 export interface StarPacket { id: string; code: string; status: number; readyAt: number }
 export interface PacketClaim { status: 'received' | 'exhausted' | 'retry' | 'failed'; detail: string }
@@ -34,9 +34,9 @@ export function createStarPacketApi(signal: AbortSignal, current = () => {}) {
       const result = await response.json().catch(() => {
         if (response.ok) throw new Error('红包接口没有返回有效 JSON');
       }); current();
+      if (observeAccountResponse(result, token)) throw accountWaitError();
       if (!response.ok) throw Object.assign(new Error(`红包接口 HTTP ${response.status}${result && typeof result === 'object' ? `：${responseError(result)}` : ''}`), { terminal: true });
       if (!result || typeof result !== 'object' || Array.isArray(result)) throw new Error('红包接口没有返回有效 JSON');
-      observeAccountResponse(result, token);
       return result;
     } catch (cause) {
       if (timedOut) throw new Error(`红包请求超过 ${timeout / 1000} 秒未响应`);

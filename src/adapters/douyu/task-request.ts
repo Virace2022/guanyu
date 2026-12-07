@@ -1,6 +1,6 @@
 import { GM_xmlhttpRequest } from '$';
-import { accountId, accountToken, observeAccountResponse, requireAccount } from './account';
-export { cookie, accountId, accountToken, accountReady, accountWaitMessage, requireAccount, retryAccount, observeAccountResponse } from './account';
+import { accountId, accountToken, accountWaitError, observeAccountResponse, requireAccount } from './account';
+export { cookie, accountId, accountToken, accountReady, accountWaitMessage, accountWaitError, isAccountWait, requireAccount, retryAccount, observeAccountResponse } from './account';
 export const taskGap = () => 3000 + Math.floor(Math.random() * 2001);
 export const taskTimeout = (attempt = 1) => Math.min(60000, 10000 * 2 ** Math.min(3, Math.max(0, attempt - 1)));
 export const taskDay = (now = Date.now()) => new Date(now + 8 * 3600000).toISOString().slice(0, 10);
@@ -51,7 +51,6 @@ export function createTaskRequest(storage: Storage = localStorage, yieldToPage?:
   async function request(path: string, options: RequestOptions = {}): Promise<any> {
     const uid = accountId();
     check(uid);
-    if (!uid) throw new Error('请先登录斗鱼');
     requireAccount();
     if (!navigator.locks) throw new Error('自动签到需要 HTTPS 和支持 Web Locks 的新版浏览器');
     return navigator.locks.request(`guanyu:task-requests:${uid}`, { signal: abort.signal }, async () => {
@@ -71,13 +70,15 @@ export function createTaskRequest(storage: Storage = localStorage, yieldToPage?:
         const data = prepared?.data ?? options.data;
         return await new Promise((resolve, reject) => {
           let cancelRequest = () => {}, settled = false;
+          const endpoint = path.split('?')[0];
+          const timeoutMessage = `${endpoint} 请求超过 ${timeout / 1000} 秒未响应`;
           const finish = (error?: Error, result?: unknown) => {
             if (settled) return;
             settled = true; clearTimeout(timer); abort.signal.removeEventListener('abort', stop);
             if (error) reject(error); else resolve(result);
           };
           const stop = () => { finish(interrupted()); cancelRequest(); };
-          const timer = setTimeout(() => { finish(new Error(`请求超过 ${timeout / 1000} 秒未响应`)); cancelRequest(); }, timeout);
+          const timer = setTimeout(() => { finish(new Error(timeoutMessage)); cancelRequest(); }, timeout);
           abort.signal.addEventListener('abort', stop, { once: true });
           const headers: Record<string, string> = { 'Content-Type': 'application/x-www-form-urlencoded', ...options.headers, ...prepared?.headers };
           if (options.mobile) { headers.client = 'android'; headers.token = accountToken(); }
@@ -93,9 +94,9 @@ export function createTaskRequest(storage: Storage = localStorage, yieldToPage?:
               check(uid);
               let result = options.text ? response.responseText : response.response;
               if (!options.text && (!result || typeof result !== 'object')) result = JSON.parse(response.responseText);
-              if (response.status < 200 || response.status >= 300) throw new Error(`接口 HTTP ${response.status}${!options.text && result ? `：${responseError(result)}` : ''}`);
-              if (!options.text && (!result || typeof result !== 'object' || Array.isArray(result))) throw new Error('接口没有返回有效 JSON');
-              if (!options.text) observeAccountResponse(result, token);
+              if (!options.text && observeAccountResponse(result, token)) throw accountWaitError();
+              if (response.status < 200 || response.status >= 300) throw new Error(`${endpoint} 返回 HTTP ${response.status}${!options.text && result ? `：${responseError(result)}` : ''}`);
+              if (!options.text && (!result || typeof result !== 'object' || Array.isArray(result))) throw new Error(`${endpoint} 未返回有效 JSON`);
               finish(undefined, result);
             } catch (error) { finish(error as Error); }
           };
@@ -110,8 +111,8 @@ export function createTaskRequest(storage: Storage = localStorage, yieldToPage?:
             const handle = GM_xmlhttpRequest({ method: options.method || 'GET', url, headers, data,
               timeout, responseType: options.text ? 'text' : 'json',
               onload: receive,
-              onerror: () => finish(new Error('网络请求失败')),
-              ontimeout: () => finish(new Error(`请求超过 ${timeout / 1000} 秒未响应`)),
+              onerror: () => finish(new Error(`${endpoint} 网络请求失败`)),
+              ontimeout: () => finish(new Error(timeoutMessage)),
               onabort: () => finish(interrupted()),
             });
             cancelRequest = () => handle.abort();

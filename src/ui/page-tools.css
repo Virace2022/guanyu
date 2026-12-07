@@ -5,7 +5,6 @@ html.guanyu-hide-gift-bar :is(.layout-Player-video, .stream__T55I3) { bottom: 0 
 html.guanyu-hide-gift-bar .layout-Player-video { z-index: 25; }
 html.guanyu-hide-gift-bar #js-player-toolbar { z-index: 20 !important; }
 html.guanyu-hide-gift-bar :is(.PELact, .pushTower-wrapper-gf1HG, .LiveRoomLoopVideo, .LiveRoomDianzan) { display: none !important; }
-html.guanyu-hide-pk :is(.PkView-9f6a2c, .MorePk, .RandomPKBar, .maiMaitView-68e80c, .PkView) { display: none !important; }
 /* 活动宿主包括大航海、段位赛等轮播挂件；隐藏宿主可同时收回切换按钮与占位。 */
 html.guanyu-hide-activities #js-room-activity { display: none !important; }
 .guanyu-room-extra-hidden { display: none !important; }

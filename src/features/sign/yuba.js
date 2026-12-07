@@ -38,7 +38,6 @@ export class SignYubaController {
     }
 
     start() {
-        this.log("启动自动签到");
         const listen = (target, type, run) => {
             target.addEventListener(type, run);
             this.listeners.push(() => target.removeEventListener(type, run));
@@ -82,14 +81,14 @@ export class SignYubaController {
             if (!uid) {
                 this.uid = null; this.state = null;
                 this.status("登录后自动签到鱼吧。");
-                if (manual) this.notify("【鱼吧】请先登录斗鱼", "error");
+                if (manual) this.notify("请先登录斗鱼", "info");
                 return;
             }
             this.uid = String(uid);
             this.key = `guanyu:yuba:v1:${this.uid}`;
             if (!accountReady()) {
                 this.waiting = true;
-                this.status("等待斗鱼登录就绪，暂不请求鱼吧。");
+                this.status("等待斗鱼登录就绪");
                 return;
             }
             if (!navigator.locks) throw new Error("鱼吧签到需要 HTTPS 页面和支持 Web Locks 的新版浏览器");
@@ -105,18 +104,17 @@ export class SignYubaController {
                 await this.run();
             };
             await navigator.locks.request(`guanyu:yuba:${this.uid}`, { ifAvailable: true }, async lock => {
-                if (lock) {
-                    if (this.lockWaitLogged) this.log("已接手共享签到进度");
-                    this.lockWaitLogged = false;
-                    await run();
-                } else this.waitForOtherPage(manual);
+                if (lock) await run();
+                else this.waitForOtherPage(manual);
             });
         } catch (error) {
-            if (!error.interrupted) {
+            if (error.loginRequired) {
+                this.waiting = true;
+                this.status(error.message);
+            } else if (!error.interrupted) {
                 this.status(error.message);
                 if (!previousError) {
-                    this.log("调度无法继续", { reason: error.message }, "error");
-                    this.notify(`【鱼吧】${error.message}`, "error");
+                    this.notify(error.message, "error");
                 }
                 this.storageError = true;
             }
@@ -128,8 +126,6 @@ export class SignYubaController {
 
     waitForOtherPage(manual) {
         this.waiting = true;
-        if (!this.lockWaitLogged) this.log("其他页面正在处理，等待共享结果");
-        this.lockWaitLogged = true;
         this.load(false);
         this.updateStatus();
         if (manual) this.notify("【鱼吧】其他直播页正在签到，稍后会同步结果", "info");
@@ -185,7 +181,6 @@ export class SignYubaController {
             if (!SignYuba_complete(this.state) && !this.state.offlineNotified) {
                 this.state.offlineNotified = true;
                 this.persist();
-                this.log("网络已断开，联网后继续", {}, "warn");
             }
             this.status("网络已断开，联网后继续签到，进度已保存。");
             await this.remind();
@@ -224,7 +219,6 @@ export class SignYubaController {
         // 请求中关闭页面时，接手页至少等到本次超时边界，避免立刻重复请求。
         this.state.requestAt = Date.now() + SignYuba_timeout(options.attempt) + SignYuba_gap();
         this.persist();
-        this.log("发起请求", { endpoint: path, groupId: options.groupId, attempt: options.attempt || 1 });
         try {
             return await this.api.request(path, options);
         } finally {
@@ -267,10 +261,11 @@ export class SignYubaController {
         } catch (error) {
             if (error.interrupted || error.storage) throw error;
             this.current();
+            if (error.loginRequired) { list.attempts--; list.nextAt = 0; this.persist(); throw error; }
             list.error = error.message;
             list.nextAt = Date.now() + SignYuba_delay(list.attempts);
             this.persist();
-            this.failure(`关注名单第 ${list.page} 页`, list.attempts, list.error, list.nextAt);
+            this.updateStatus();
         }
     }
 
@@ -288,10 +283,11 @@ export class SignYubaController {
         } catch (error) {
             if (error.interrupted || error.storage) throw error;
             this.current();
+            if (error.loginRequired) { group.attempts--; group.nextAt = 0; this.persist(); throw error; }
             group.error = error.message;
             group.nextAt = Date.now() + SignYuba_delay(group.attempts);
             this.persist();
-            this.failure(group.name, group.attempts, group.error, group.nextAt, group.id);
+            this.updateStatus();
             return;
         }
     }
@@ -313,26 +309,18 @@ export class SignYubaController {
                 : Math.max(0, group.supplementRemaining - 1);
             group.supplemented = group.supplementRemaining === 0;
             this.persist();
-            this.log(group.supplemented ? "补签处理完成" : "补签等待下一轮", { groupId: group.id, name: group.name, remaining: group.supplementRemaining });
+            if (group.supplemented) this.log("补签处理完成", { groupId: group.id, name: group.name });
         } catch (error) {
-            if (error.interrupted || error.storage) throw error;
+            if (error.interrupted || error.storage || error.loginRequired) throw error;
             this.current();
             group.supplemented = true;
             group.supplementError = error.message;
             this.persist();
-            this.log("补签失败，保留今日签到结果", { groupId: group.id, name: group.name, reason: error.message }, "warn");
         }
     }
 
-    failure(name, attempts, error, nextAt, groupId) {
-        this.log("未完成，等待自动重试", { groupId, name, attempt: attempts, reason: error, nextAt: new Date(nextAt).toISOString() }, "warn");
-        this.updateStatus();
-    }
-
-    log(event, detail = {}, level = "info") {
-        console[level](`[观鱼][鱼吧签到][页面 ${this.pageId}] ${event}`, {
-            time: new Date().toISOString(), uid: this.uid, day: this.state?.day, ...detail
-        });
+    log(event, detail = {}) {
+        if (this.settings.value.debugLogs) console.info(`[观鱼][鱼吧签到][页面 ${this.pageId}] ${event}`, detail);
     }
 
     async remind() {

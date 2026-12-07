@@ -210,7 +210,7 @@ export class TeamLiveMonitor {
                 if (!this.valid(tile, token)) return;
                 this.message(tile, "loading", "缓冲中…"); this.deadline(tile, token);
             };
-            video.onerror = () => { if (this.valid(tile, token)) { diagnostics.report('team.preview', 'error', `媒体播放失败，MediaError code=${video.error?.code ?? '未知'}`, `房间 ${tile.id}`); this.fail(tile); } };
+            video.onerror = () => { if (this.valid(tile, token)) this.fail(tile, undefined, `媒体播放失败，MediaError code=${video.error?.code ?? '未知'}`); };
             video.onended = () => { if (this.valid(tile, token)) this.fail(tile, "预览已结束"); };
             this.deadline(tile, token);
             if (source.kind === "flv") {
@@ -219,7 +219,7 @@ export class TeamLiveMonitor {
                     autoCleanupMaxBackwardDuration: 15, autoCleanupMinBackwardDuration: 5
                 });
                 tile.flv = player;
-                player.on(this.flv.Events.ERROR, (type, detail) => { if (this.valid(tile, token)) { diagnostics.report('team.preview', 'error', `FLV 播放失败：${type} / ${detail}`, `房间 ${tile.id}`); this.fail(tile); } });
+                player.on(this.flv.Events.ERROR, (type, detail) => { if (this.valid(tile, token)) this.fail(tile, undefined, `FLV 播放失败：${type} / ${detail}`); });
                 player.attachMediaElement(video); player.load(); this.play(tile, token);
                 return;
             }
@@ -230,14 +230,13 @@ export class TeamLiveMonitor {
                 const hls = new Hls({ maxBufferLength: 10, maxMaxBufferLength: 20, maxBufferSize: 8 * 1024 * 1024 });
                 tile.hls = hls;
                 hls.on(Hls.Events.MANIFEST_PARSED, () => this.play(tile, token));
-                hls.on(Hls.Events.ERROR, (_event, data) => { if (data.fatal && this.valid(tile, token)) { diagnostics.report('team.preview', 'error', `HLS 播放失败：${data.type} / ${data.details}`, `房间 ${tile.id}`); this.fail(tile); } });
+                hls.on(Hls.Events.ERROR, (_event, data) => { if (data.fatal && this.valid(tile, token)) this.fail(tile, undefined, `HLS 播放失败：${data.type} / ${data.details}`); });
                 hls.loadSource(source.url); hls.attachMedia(video);
             } else if (video.canPlayType("application/vnd.apple.mpegurl")) {
                 video.src = source.url; this.play(tile, token);
             } else this.fail(tile, "浏览器不支持预览");
         } catch (error) {
-            if (this.valid(tile, token)) diagnostics.report('team.preview', error.message === '未开播' ? 'idle' : 'error', error.message, `房间 ${tile.id}`);
-            if (this.valid(tile, token)) this.fail(tile, ["预览组件加载失败", "未开播"].includes(error.message) ? error.message : "预览暂时不可用");
+            if (this.valid(tile, token)) this.fail(tile, ["预览组件加载失败", "未开播"].includes(error.message) ? error.message : "预览暂时不可用", error.message);
         }
     }
 
@@ -264,8 +263,8 @@ export class TeamLiveMonitor {
             } else { tile.video.src = url; this.play(tile, token); }
         } catch (error) {
             if (!this.valid(tile, token)) return;
-            diagnostics.report('team.preview', error.message === '未开播' ? 'idle' : 'error', `预览地址续期：${error.message}`, `房间 ${tile.id}`);
-            if (error.message === "未开播" || ++tile.renewFailures >= 3) { this.fail(tile, error.message === "未开播" ? "未开播" : "预览暂时不可用"); return; }
+            if (error.message === "未开播") { this.fail(tile, "未开播"); return; }
+            if (++tile.renewFailures >= 3) { this.fail(tile, undefined, `连续 3 次续期失败，最后一次：${error.message}`); return; }
             tile.renewTimer = setTimeout(() => {
                 if (this.valid(tile, token)) { this.queue.push({ tile, token, renew: true }); this.pump(); }
             }, 5000);
@@ -274,7 +273,7 @@ export class TeamLiveMonitor {
 
     deadline(tile, token) {
         if (tile.timer) return;
-        tile.timer = setTimeout(() => { if (this.valid(tile, token)) { diagnostics.report('team.preview', 'error', '现有播放器加载等待已超过 25 秒', `房间 ${tile.id}`); this.fail(tile); } }, 25000);
+        tile.timer = setTimeout(() => { if (this.valid(tile, token)) this.fail(tile, undefined, '25 秒内未开始播放'); }, 25000);
     }
 
     play(tile, token) {
@@ -318,7 +317,7 @@ export class TeamLiveMonitor {
         }, seconds * 1000);
     }
 
-    fail(tile, text = "预览暂时不可用") {
+    fail(tile, text = "预览暂时不可用", reason = text) {
         const ended = ["未开播", "预览已结束"].includes(text);
         const original = !ended && tile.node.dataset.source === "original" && this.focus.original(tile) && this.valid(tile, tile.token);
         const fallback = !ended && tile.node.dataset.source === "lowest" && tile.lowestSupported !== false && this.valid(tile, tile.token);
@@ -326,6 +325,7 @@ export class TeamLiveMonitor {
         if (original) { tile.originalFailed = true; tile.state = "idle"; this.enqueue(tile); }
         else if (fallback) { tile.lowestSupported = false; tile.state = "idle"; tile.node.dataset.source = "native"; this.enqueue(tile); }
         else {
+            diagnostics.report('team.preview', ended ? 'idle' : 'error', reason, `房间 ${tile.id}`);
             this.message(tile, "error", text);
             tile.retry.title = "立即重试";
             if (text !== "浏览器不支持预览") this.scheduleRetry(tile);

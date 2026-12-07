@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
-  import { barrageFilters, barrageMarks } from './settings-options';
+  import { barrageFilters, barrageMarks, giftAnimationChoice } from './settings-options';
   import type { Settings } from '../config/settings';
   import type { PageTools } from '../features/page-tools/controller';
   import type { CommitSettings } from './settings-types';
@@ -13,7 +13,7 @@
   onMount(() => tools.subscribe(next => { runtime = next; }));
 </script>
 
-{#each [{ title: '聊天区徽章精简', choices: barrageMarks }, { title: '聊天区消息过滤', choices: barrageFilters }] as group (group.title)}
+{#each [{ title: '聊天区徽章精简', choices: barrageMarks }, { title: '聊天区消息过滤', choices: barrageFilters }, { title: '聊天区礼物', choices: [giftAnimationChoice] }] as group (group.title)}
   <SettingCard title={group.title} flush>
     {#each group.choices as choice (choice.key)}
       <SettingSwitch title={choice.label} hint={choice.hint} setting={`barrage.${choice.key}`} checked={value.barrage[choice.key]}

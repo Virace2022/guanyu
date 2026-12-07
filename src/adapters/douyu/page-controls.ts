@@ -3,6 +3,7 @@ import { diagnostics } from '../../core/diagnostics';
 import { createIcon } from '../../ui/icons';
 import styles from '../../ui/page-controls.css?style';
 import { syncControlbarMetrics } from './controlbar-metrics';
+import { pkBarSelector } from './pk-bar';
 
 export function mountPageControls(settings: SettingsStore, togglePk: () => void, toggleGift: () => void) {
   const host = document.createElement('div'); host.id = 'guanyu-page-controls';
@@ -23,8 +24,7 @@ export function mountPageControls(settings: SettingsStore, togglePk: () => void,
     return { ...action, button };
   });
   function mount() {
-    const pk = document.querySelector('#js-player-main :is(.PkView-9f6a2c, .MorePk, .RandomPKBar, .maiMaitView-68e80c, .PkView)');
-    buttons[0]!.button.hidden = !pk;
+    buttons[0]!.button.hidden = !document.querySelector(pkBarSelector);
     const shield = document.querySelector('#js-player-controlbar [class^="shieldSetting-"]');
     if (!shield) { host.remove(); return; }
     if (shield.nextElementSibling !== host) {

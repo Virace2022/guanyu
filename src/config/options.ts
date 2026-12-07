@@ -19,6 +19,7 @@ export const barrageDefaults = {
   suffix: true,
   linked: true,
   enter: true,
+  hideGiftAnimation: false,
 };
 
 export const nativeShieldDefaults = {

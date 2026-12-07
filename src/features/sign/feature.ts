@@ -41,9 +41,9 @@ export function createSign(settings: SettingsStore, roomId: (() => string) | und
   function report(controller: SignYubaController, message: string) {
     const progress = controller.state, groups = Object.values(progress?.groups || {}) as any[];
     const pending = groups.filter(group => group.status === 'pending');
-    const failures = [progress?.list.error ? `关注名单：${progress.list.error}` : '',
+    const failures = [progress?.list.error ? `关注名单第 ${progress.list.page} 页：${progress.list.error}` : '',
       ...groups.map(group => group.error || group.supplementError ? `${group.name}（${group.id}）：${group.error || `补签失败：${group.supplementError}`}` : '')].filter(Boolean);
-    if (progress && !controller.storageError) diagnostics.report('sign.yuba', 'applied', '鱼吧调度进度已读取并保存', '调度');
+    if (progress && !controller.storageError) diagnostics.report('sign.yuba', 'idle', '', '调度');
     yubaRow = { id: 'yuba', label: '鱼吧签到', status: failures.length ? 'error' : progress?.list.done && !pending.length ? 'done' : 'waiting', error: failures.join('；'),
       detail: message, nextAt: Math.min(...pending.map(group => Math.max(group.nextAt || 0, progress?.requestAt || 0)), Infinity), attempts: 0 };
     yubaDetails = [];
@@ -72,7 +72,6 @@ export function createSign(settings: SettingsStore, roomId: (() => string) | und
           notice = message;
           if (level === 'error') {
             yubaRow = { ...yubaRow, status: 'error', error: message };
-            diagnostics.report('sign.yuba', 'error', message, '调度');
           }
           publish();
         },

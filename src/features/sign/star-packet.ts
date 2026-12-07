@@ -4,7 +4,7 @@ import { diagnostics } from '../../core/diagnostics';
 import { createStarPacketApi, type StarPacket, type PacketClaim } from '../../adapters/douyu/star-packet';
 import { accountId, accountReady, interrupted, taskDay } from '../../adapters/douyu/task-request';
 
-interface RecordEntry { status: PacketClaim['status'] | 'sending'; detail: string; nextAt: number; attempts: number }
+interface RecordEntry { status: PacketClaim['status'] | 'sending' | 'skipped'; detail: string; nextAt: number; attempts: number }
 interface Progress {
   day: string; nextPollAt: number; checked: boolean;
   bags: { id: string; readyAt: number }[]; records: Record<string, RecordEntry>;
@@ -30,7 +30,7 @@ export function createStarPacket(settings: SettingsStore, roomId: () => string, 
     if (!Array.isArray(value.bags) || !value.records || typeof value.records !== 'object' || !Number.isFinite(value.nextPollAt)) throw new Error('星推荐红包进度格式异常');
     return value;
   }
-  const pending = (value: Progress) => value.bags.filter(bag => !['received', 'exhausted', 'failed'].includes(value.records[bag.id]?.status || ''));
+  const pending = (value: Progress) => value.bags.filter(bag => !['received', 'exhausted', 'failed', 'skipped'].includes(value.records[bag.id]?.status || ''));
   function due(value: Progress, bag: Progress['bags'][number]) { return Math.max(bag.readyAt - leadTime, value.records[bag.id]?.nextAt || 0); }
   function schedule() {
     if (alarm !== undefined) clearTimeout(alarm);
@@ -44,7 +44,7 @@ export function createStarPacket(settings: SettingsStore, roomId: () => string, 
     let status: string;
     if (!enabled()) status = '星推荐红包自动领取已关闭';
     else if (!accountId()) status = '登录斗鱼后自动领取星推荐红包';
-    else if (!accountReady()) status = '等待斗鱼登录就绪，暂不检查星推荐红包';
+    else if (!accountReady()) status = '等待斗鱼登录就绪';
     else if (!roomId()) status = '进入直播间后自动检查星推荐红包';
     else if (running) status = '正在检查或领取当前房间的星推荐红包…';
     else {
@@ -64,6 +64,7 @@ export function createStarPacket(settings: SettingsStore, roomId: () => string, 
     const stop = new AbortController(), lifetime = abort.signal;
     const deadline = packet.readyAt + graceTime;
     let result: PacketClaim = { status: 'failed', detail: '本轮抢领已结束，未收到成功确认' }, attempts = 0;
+    let loginRequired = false;
     let pulse: ReturnType<typeof setTimeout> | undefined;
     const inFlight = new Set<Promise<void>>();
     const cancel = () => stop.abort();
@@ -83,6 +84,7 @@ export function createStarPacket(settings: SettingsStore, roomId: () => string, 
             if (value.status === 'received' || !stop.signal.aborted && value.status !== 'retry') { result = value; finish(); }
           }).catch(cause => {
             if (!stop.signal.aborted) {
+              if (cause.loginRequired) { loginRequired = true; result = { status: 'failed', detail: cause.message }; finish(); return; }
               result = { status: 'failed', detail: `本轮抢领未确认成功：${cause.message || String(cause)}` };
               if (cause.terminal) finish();
             }
@@ -96,7 +98,7 @@ export function createStarPacket(settings: SettingsStore, roomId: () => string, 
     await Promise.allSettled(inFlight);
     lifetime.removeEventListener('abort', cancel);
     current();
-    return { ...result, attempts, nextAt: 0 };
+    return { record: { ...result, attempts, nextAt: 0 }, loginRequired: loginRequired && result.status !== 'received' };
   }
   async function wake(manual = false) {
     if (!started || stopped || running || !enabled() || !accountReady() || !/^\d+$/.test(roomId())) return;
@@ -145,11 +147,12 @@ export function createStarPacket(settings: SettingsStore, roomId: () => string, 
         if (bag && packet) {
           stage = '红包';
           value.records[bag.id] = { status: 'sending', detail: '正在抢领星推荐红包', nextAt: bag.readyAt + graceTime, attempts: 0 }; save();
-          const result = await claimBurst(api, room, { ...packet, readyAt: bag.readyAt }, current);
-          value.records[bag.id] = result;
-          error = result.status === 'failed' ? result.detail : '';
-          diagnostics.report('sign.starPacket', result.status === 'received' ? 'applied' : result.status === 'exhausted' ? 'idle' : 'error', result.detail, '红包');
+          const { record: result, loginRequired } = await claimBurst(api, room, { ...packet, readyAt: bag.readyAt }, current);
+          value.records[bag.id] = loginRequired ? { ...result, status: 'skipped', detail: '本轮抢领因登录暂停' } : result;
           save();
+          if (loginRequired) { error = ''; wakeAt = 0; return; }
+          error = result.status === 'failed' ? result.detail : '';
+          diagnostics.report('sign.starPacket', result.status === 'received' ? 'applied' : result.status === 'exhausted' ? 'idle' : 'error', `房间 ${room} 红包 ${bag.id}：${result.detail}`, '红包');
           stage = '查询';
           await refresh();
           error = result.status === 'failed' ? result.detail : '';
@@ -159,8 +162,9 @@ export function createStarPacket(settings: SettingsStore, roomId: () => string, 
       });
     } catch (cause: any) {
       if (generation === expected && !cause.interrupted) {
-        error = cause.message || String(cause); wakeAt = Date.now() + pollInterval;
-        diagnostics.report('sign.starPacket', 'error', error, stage);
+        error = cause.loginRequired ? '' : cause.message || String(cause);
+        wakeAt = cause.loginRequired ? 0 : Date.now() + pollInterval;
+        if (error) diagnostics.report('sign.starPacket', 'error', `房间 ${room}：${error}`, stage);
       }
     } finally { if (generation === expected) { running = false; publish(); schedule(); } }
   }

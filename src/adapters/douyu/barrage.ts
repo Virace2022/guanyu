@@ -1,8 +1,9 @@
 import type { BarrageOptions } from '../../config/options';
 import { diagnostics } from '../../core/diagnostics';
 import { reportMatches } from './diagnostics';
+import { mountGiftAnimationShield } from './gift-animation';
 
-const markSelectors: Record<Exclude<keyof BarrageOptions, 'linked' | 'enter'>, string[]> = {
+const markSelectors: Record<Exclude<keyof BarrageOptions, 'linked' | 'enter' | 'hideGiftAnimation'>, string[]> = {
   fans: ['.FansMedal', '.FansMedalWrap:not(:has(dy-fan-medal))'],
   diamond: [],
   noble: ['.Barrage-noble', '.Barrage-nobleImg', 'picture:has(.SupremeRightIconJSX)', '.SupremeRightIconJSX', '.Barrage-supremeName--prefix', '.Barrage-supremeName--suffix'],
@@ -41,6 +42,7 @@ interface DouyuBarragePage extends Window {
 
 export function mountBarrage(page: DouyuBarragePage) {
   const style = document.createElement('style'); document.head.append(style);
+  const giftAnimation = mountGiftAnimationShield();
   let options: BarrageOptions;
   let released = false;
   let container: Element | null = null;
@@ -113,6 +115,7 @@ export function mountBarrage(page: DouyuBarragePage) {
   }
 
   function refresh() {
+    if (options?.hideGiftAnimation) giftAnimation.refresh();
     const next = document.getElementById('js-barrage-container');
     if (next !== container) {
       observer.disconnect(); container = next;
@@ -147,6 +150,7 @@ export function mountBarrage(page: DouyuBarragePage) {
   return {
     apply(value: BarrageOptions) {
       options = value;
+      if (!value.hideGiftAnimation) giftAnimation.dispose();
       const selectors = (Object.keys(markSelectors) as (keyof typeof markSelectors)[])
         .filter(key => value[key]).flatMap(key => markSelectors[key].map(selector => `.Barrage-listItem ${selector}`));
       selectors.push('.Barrage-listItem .FansMedalWrap:has(> dy-fan-medal[data-guanyu-hide-fans]:is([data-guanyu-hide-diamond], :not([data-hassuffix="true"])))');
@@ -158,6 +162,7 @@ export function mountBarrage(page: DouyuBarragePage) {
     },
     dispose() {
       released = true; clearInterval(timer); observer.disconnect(); restoreFilter();
+      giftAnimation.dispose();
       for (const subscription of subscriptions) subscription.unsubscribe();
       document.querySelectorAll<HTMLElement>('dy-fan-medal[data-guanyu-medal]').forEach(medal => {
         medal.shadowRoot?.querySelector('#guanyu-medal-style')?.remove();

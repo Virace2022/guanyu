@@ -104,14 +104,15 @@ test('历史真正失败仍显示 14/15 并保留重试记录', async () => {
 });
 
 test('历史登录等待恢复为待登录，保留未完成房间且不重发请求', async () => {
-  const { daily, requests, saved } = await restoreFansHome(requestHelpers.accountWaitMessage, false, false);
+  const legacyWait = '等待斗鱼登录就绪；观鱼不会自动登录或刷新页面';
+  const { daily, requests, saved } = await restoreFansHome(legacyWait, false, false);
   try {
     const row = daily.value.rows.find(row => row.id === 'fansHome');
     assert.equal(row.status, 'waiting');
     assert.equal(row.error, '');
     assert.equal(daily.value.waiting, true);
     assert.equal(saved().results['15'], undefined);
-    assert.equal(saved().failures['15'].error, requestHelpers.accountWaitMessage);
+    assert.equal(saved().failures['15'].error, legacyWait);
     assert.deepEqual(requests, []);
   } finally { daily.dispose(); }
 });
@@ -292,7 +293,7 @@ for (const recovery of ['凭据变化', '手动检查']) test(`后台任务就�
     await assert.rejects(http.request('/japi/prop/backpack/web/v5', { sameOrigin: true }), /等待斗鱼登录就绪/);
     assert.equal(requests, 0);
     page.socketProxy.info.barrage.isUserLogied = true;
-    assert.equal((await http.request('/japi/prop/backpack/web/v5', { sameOrigin: true })).error, 9);
+    await assert.rejects(http.request('/japi/prop/backpack/web/v5', { sameOrigin: true }), { loginRequired: true, message: '等待斗鱼登录就绪' });
     await assert.rejects(http.request('/japi/prop/backpack/web/v5', { sameOrigin: true }), /等待斗鱼登录就绪/);
     assert.equal(requests, 1);
     if (recovery === '凭据变化') doc.cookie = doc.cookie.replace('acf_stk=first', 'acf_stk=second');

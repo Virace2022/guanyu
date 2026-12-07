@@ -2,7 +2,7 @@ import type { SettingsStore } from '../../config/settings';
 import type { PlayerStore } from '../../adapters/douyu/player';
 import { BackpackApi, type BagGift, type FanBadge, type PocketItem, type MonthCost } from '../../adapters/douyu/backpack-api';
 import { mountBackpackPage } from '../../adapters/douyu/backpack-page';
-import { accountId, accountReady, retryAccount, taskDay } from '../../adapters/douyu/task-request';
+import { accountId, accountReady, accountWaitMessage, isAccountWait, retryAccount, taskDay } from '../../adapters/douyu/task-request';
 import { createState } from '../../core/state';
 import { RoomApi } from '../../adapters/douyu/rooms';
 import { diagnostics } from '../../core/diagnostics';
@@ -11,12 +11,12 @@ import { yieldToPage } from '../../core/background-work';
 interface BadgeRoom extends FanBadge { avatar: string }
 interface GlowPlan { uid: string; gift: number; name: string; available: number; each: number; total: number; rooms: BadgeRoom[]; avatarError: string }
 interface GlowDelivery { status: 'sending' | 'sent' | 'failed'; error?: string }
-interface BackpackState { starting: boolean; loading: boolean; error: string; gifts: BagGift[]; badges: BadgeRoom[]; avatarError: string; pocket: PocketItem[]; vipDays: number | null; month: MonthCost | null; plan: GlowPlan | null; preparing: boolean; glowError: string; sendError: string; sending: boolean; deliveries: Record<string, GlowDelivery>; sent: Record<string, number> }
+interface BackpackState { starting: boolean; loading: boolean; waitingForLogin: boolean; error: string; gifts: BagGift[]; badges: BadgeRoom[]; avatarError: string; pocket: PocketItem[]; vipDays: number | null; month: MonthCost | null; plan: GlowPlan | null; preparing: boolean; glowError: string; sendError: string; sending: boolean; deliveries: Record<string, GlowDelivery>; sent: Record<string, number> }
 export function createBackpack(settings: SettingsStore, player: PlayerStore, open: () => void, openGlow: () => void, startup?: Promise<boolean>) {
   const api = new BackpackApi();
   const roomApi = new RoomApi();
   const avatars = new Map<string, string>();
-  const state = createState<BackpackState>({ starting: !!startup, loading: false, error: '', gifts: [], badges: [], avatarError: '', pocket: [], vipDays: null, month: null, plan: null, preparing: false, glowError: '', sendError: '', sending: false, deliveries: {}, sent: {} });
+  const state = createState<BackpackState>({ starting: !!startup, loading: false, waitingForLogin: false, error: '', gifts: [], badges: [], avatarError: '', pocket: [], vipDays: null, month: null, plan: null, preparing: false, glowError: '', sendError: '', sending: false, deliveries: {}, sent: {} });
   const dom = mountBackpackPage(open, () => { void refresh(); }, openGlow);
   let stopped = false, generation = 0, identity = '', lastOptions = '', nextAt = 0;
   async function badgeRooms(badges: FanBadge[]) {
@@ -32,15 +32,17 @@ export function createBackpack(settings: SettingsStore, player: PlayerStore, ope
     if (stopped) return;
     state.set({ ...state.value, ...next });
     const value = state.value;
-    if (value.glowError) diagnostics.report('backpack.glow', 'error', value.glowError, '续牌计划');
-    if (value.sendError) diagnostics.report('backpack.glow', 'error', value.sendError, '赠送');
     dom.update({ ...value, uid: accountId(), roomId: player.value.roomId || '' });
   }
   async function refresh() {
     const room = player.value.roomId, uid = accountId(), options = { ...settings.value.backpack }, revision = generation;
     const optionSignature = JSON.stringify(options);
-    if (!room || !uid || !accountReady() || state.value.loading || stopped || state.value.sending || state.value.preparing) return;
-    publish({ loading: true, error: '' });
+    if (!room || state.value.loading || stopped || state.value.sending || state.value.preparing) return;
+    if (!uid || !accountReady()) {
+      if (!state.value.waitingForLogin) publish({ waitingForLogin: true, error: '' });
+      return;
+    }
+    publish({ loading: true, waitingForLogin: false, error: '' });
     const errors: string[] = [];
     const updates: Partial<BackpackState> = {};
     const current = () => !stopped && generation === revision && uid === accountId() && room === player.value.roomId;
@@ -50,13 +52,19 @@ export function createBackpack(settings: SettingsStore, player: PlayerStore, ope
         const value = await read();
         if (current()) {
           Object.assign(updates, result(value));
-          diagnostics.report('backpack.api', 'ready', `${label}资料读取完成，空数据按官方结果处理`, label);
+          diagnostics.report('backpack.api', 'ready', '资料已读取', label);
         }
       }
-      catch (cause) { if (current()) { const error = `${label}：${cause instanceof Error ? cause.message : String(cause)}`; errors.push(error); diagnostics.report('backpack.api', 'error', error, label); } }
+      catch (cause) {
+        if (!current() || isAccountWait(cause)) return;
+        const reason = cause instanceof Error ? cause.message : String(cause);
+        errors.push(`${label}：${reason}`);
+        diagnostics.report('backpack.api', 'error', `房间 ${room} 资料未更新：${reason}`, label);
+      }
     }
     await yieldToPage();
     if (!current()) return;
+    if (!accountReady()) { publish({ loading: false, waitingForLogin: true }); return; }
     await Promise.all([
       load(options.details || options.glow, '背包', () => api.bag(room), gifts => {
         const plan = state.value.plan;
@@ -72,7 +80,11 @@ export function createBackpack(settings: SettingsStore, player: PlayerStore, ope
         const value = await api.month(); if (current()) localStorage.setItem(key, JSON.stringify(value)); return value;
       }, month => ({ month })),
     ]);
-    if (current()) { publish({ ...updates, loading: false, error: errors.join('；') }); nextAt = optionSignature === JSON.stringify(settings.value.backpack) ? Date.now() + 60000 : 0; }
+    if (current()) {
+      const waitingForLogin = !accountReady();
+      publish({ ...updates, loading: false, waitingForLogin, error: errors.join('；') });
+      nextAt = !waitingForLogin && optionSignature === JSON.stringify(settings.value.backpack) ? Date.now() + 60000 : 0;
+    }
   }
   async function prepare(each = settings.value.backpack.glowCount) {
     if (stopped || state.value.sending || state.value.preparing) return;
@@ -80,6 +92,7 @@ export function createBackpack(settings: SettingsStore, player: PlayerStore, ope
     const uid = accountId(), room = player.value.roomId, revision = generation;
     if (!uid || !room) { publish({ glowError: '请先登录并进入真实直播间' }); return; }
     retryAccount();
+    if (!accountReady()) { publish({ glowError: accountWaitMessage }); return; }
     publish({ preparing: true, glowError: '', sendError: '', plan: null, deliveries: {} });
     try {
       const gifts = await api.bag(room), rooms = await api.badges();
@@ -90,7 +103,13 @@ export function createBackpack(settings: SettingsStore, player: PlayerStore, ope
       publish({ gifts, badges: profiles.rooms, avatarError: profiles.avatarError, plan: { uid, gift: Number(gift?.id || 0), name: gift?.name || '荧光棒', available: Number(gift?.count || 0), each: 0, total: 0,
         rooms: profiles.rooms, avatarError: profiles.avatarError } });
       setGlowCount(each);
-    } catch (cause) { if (revision === generation) publish({ glowError: cause instanceof Error ? cause.message : String(cause) }); }
+      diagnostics.report('backpack.glow', 'ready', '已读取库存和续牌房间', '续牌计划');
+    } catch (cause) {
+      if (revision !== generation || stopped) return;
+      const reason = cause instanceof Error ? cause.message : String(cause);
+      publish({ glowError: reason });
+      if (!isAccountWait(cause)) diagnostics.report('backpack.glow', 'error', `房间 ${room} 续牌计划未生成：${reason}`, '续牌计划');
+    }
     finally { if (revision === generation) publish({ preparing: false }); }
   }
   function setGlowCount(each: number) {
@@ -105,12 +124,17 @@ export function createBackpack(settings: SettingsStore, player: PlayerStore, ope
   async function send() {
     const plan = state.value.plan, revision = generation;
     if (!plan || stopped || state.value.preparing || state.value.sending || state.value.glowError || plan.uid !== accountId() || !settings.value.backpack.glow) return;
+    if (!accountReady()) { publish({ sendError: accountWaitMessage }); return; }
     publish({ sending: true, sendError: '', deliveries: {} });
+    let target = '库存复核';
     try {
       const gifts = await api.bag(player.value.roomId || plan.rooms[0]!.id);
-      if (Number(gifts.find(gift => Number(gift.id) === plan.gift)?.count || 0) < plan.total) throw new Error('荧光棒数量已变化，请重新生成计划');
+      if (Number(gifts.find(gift => Number(gift.id) === plan.gift)?.count || 0) < plan.total) {
+        publish({ sendError: '荧光棒数量已变化，请重新生成计划' }); return;
+      }
       for (const room of plan.rooms) {
         if (stopped || revision !== generation || plan.uid !== accountId() || !settings.value.backpack.glow) break;
+        target = `房间 ${room.id}`;
         publish({ deliveries: { ...state.value.deliveries, [room.id]: { status: 'sending' } } });
         try {
           await api.donate(plan.gift, plan.each, room.id);
@@ -123,7 +147,15 @@ export function createBackpack(settings: SettingsStore, player: PlayerStore, ope
         }
         await new Promise(resolve => setTimeout(resolve, 250));
       }
-    } catch (cause) { if (revision === generation) publish({ sendError: `${cause instanceof Error ? cause.message : String(cause)}；已停止后续赠送，不自动重发` }); }
+      diagnostics.report('backpack.glow', 'idle', '', '赠送');
+    } catch (cause) {
+      if (revision !== generation || stopped) return;
+      const sent = Object.values(state.value.deliveries).filter(delivery => delivery.status === 'sent').length;
+      const reason = cause instanceof Error ? cause.message : String(cause);
+      const summary = `${target}：${reason}。已送 ${sent}/${plan.rooms.length} 个房间，已停止后续赠送`;
+      publish({ sendError: summary });
+      if (!isAccountWait(cause)) diagnostics.report('backpack.glow', 'error', summary, '赠送');
+    }
     finally { if (revision === generation) { publish({ sending: false }); void refresh(); } }
   }
   function sync() {

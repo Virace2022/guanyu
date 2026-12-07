@@ -113,7 +113,7 @@ async function browser(options = {}) {
     const apiRequest = vm.runInContext("createTaskRequest(localStorage)", context);
     const runner = vm.runInContext("createTaskRunner(localStorage)", context);
     const controller = new Controller(
-        { get value() { return { sign: options.settings || { reminderEnabled: false, reminderTime: "23:50" } }; } },
+        { get value() { return { debugLogs: options.debugLogs, sign: options.settings || { reminderEnabled: false, reminderTime: "23:50" } }; } },
         apiRequest, (controller, message) => statuses.push(message),
         (message, type) => messages.push({ message, type }), dialog => dialogs.push(dialog), runner
     );
@@ -160,7 +160,8 @@ test("失败响应不报完成，刷新保留次数和等待时间并继续重�
     assert.ok(saved.nextAt > first.clock.now);
     assert.equal(first.messages.length, 0);
     assert.match(saved.error, /9001/);
-    assert.ok(first.logs.some(item => item.level === "warn" && item.args[1].reason === saved.error));
+    assert.deepEqual(first.logs, []);
+    assert.ok(first.statuses.some(message => message.includes(saved.error)));
     assert.ok(first.messages.every(item => item.type !== "success"));
     first.close();
 
@@ -374,7 +375,7 @@ test("明确已签到的附加说明计入完成，真正失败保留错误码�
         2: { error: 9001, message: "签到失败" },
         3: success
     };
-    const page = await browser({ reply(request) {
+    const page = await browser({ debugLogs: true, reply(request) {
         if (request.args.url.includes("myFollow")) request.respond(list(["1", "2", "3"]));
         else request.respond(results[new URLSearchParams(request.args.data).get("group_id")]);
     } });

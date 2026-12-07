@@ -51,6 +51,8 @@
 <RoomSettings value={value.room} {commit} {roomPage} />
 {#if runtime.starting || runtime.loading}
   <p class="gy-help gy-page-status" role="status">{runtime.loading ? '正在读取背包资料…' : '正在准备背包资料…'}</p>
+{:else if runtime.waitingForLogin}
+  <p class="gy-help gy-page-status" role="status">等待斗鱼登录就绪</p>
 {/if}
 {#if runtime.error}<p class="gy-err gy-page-status" role="alert">{runtime.error}</p>{/if}
 
