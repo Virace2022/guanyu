@@ -8,11 +8,6 @@ import { signDefaults, readSignOptions, type SignOptions } from './sign';
 import { playbackDefaults, roomDefaults, backpackDefaults, readPlayback, readRoom, readBackpack, type PlaybackOptions, type RoomOptions, type BackpackOptions } from './enhancements';
 
 export type Theme = 'page' | 'light' | 'dark';
-export type SettingsPreview = Pick<Settings, 'theme' | 'accentColor' | 'optimization' | 'nativeShield'> & {
-  barrage: Omit<BarrageOptions, 'linked'>;
-  team: Pick<TeamOptions, 'showToolbar' | 'columns' | 'columnsMode' | 'teamColumns' | 'alignment' | 'originalWidth'>;
-  multi: Pick<MultiOptions, 'labelDisplay'>;
-};
 export interface Settings {
   theme: Theme;
   accentColor: string;
@@ -75,28 +70,17 @@ export function createSettings(storage: Storage, events: Window) {
   try { initial = readSettings(storage); }
   catch (error) { loadError = `设置读取失败：${String(error)}`; diagnostics.failure('设置读取', error); }
   const state = createState(initial);
-  const runtime = createState(initial);
-  let draft: SettingsPreview | null = null;
-
-  function refreshRuntime() {
-    const value = state.value;
-    const next = draft ? { ...value, ...draft, barrage: { ...value.barrage, ...draft.barrage }, team: { ...value.team, ...draft.team }, multi: { ...value.multi, ...draft.multi } } : value;
-    if (JSON.stringify(next) !== JSON.stringify(runtime.value)) runtime.set(next);
-  }
-
   function save(value: Settings) {
     const next = validate(value);
     try { storage.setItem(settingsKey, JSON.stringify(next)); }
     catch (cause) { diagnostics.failure('设置保存', cause); throw cause; }
     loadError = '';
-    draft = null;
     state.set(next);
-    refreshRuntime();
   }
 
   function onStorage(event: StorageEvent) {
-    if (event.key !== settingsKey && event.key !== null) return;
-    try { const value = readSettings(storage); loadError = ''; state.set(value); refreshRuntime(); }
+    if (event.storageArea && event.storageArea !== storage || event.key !== settingsKey && event.key !== null) return;
+    try { const value = readSettings(storage); loadError = ''; state.set(value); }
     catch (error) { loadError = `设置读取失败：${String(error)}`; diagnostics.failure('跨页设置同步', error); }
   }
   events.addEventListener('storage', onStorage);
@@ -105,8 +89,7 @@ export function createSettings(storage: Storage, events: Window) {
     ...state,
     get value() { return state.value; },
     get error() { return loadError; },
-    runtime: { subscribe: runtime.subscribe, get value() { return runtime.value; } },
-    preview(value: SettingsPreview | null) { draft = value; refreshRuntime(); },
+    runtime: { subscribe: state.subscribe, get value() { return state.value; } },
     save,
     dispose: () => events.removeEventListener('storage', onStorage),
   };

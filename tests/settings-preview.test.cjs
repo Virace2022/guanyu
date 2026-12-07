@@ -47,66 +47,68 @@ function session() {
     setItem(key, value) { if (fail) throw new Error('空间不足'); values.set(key, value); },
   };
   const settings = createSettings(storage, events);
-  const draft = () => ({ theme: 'dark', accentColor: '#aa3344',
-    optimization: { ...settings.value.optimization, hideAds: false },
-    barrage: { ...settings.value.barrage }, nativeShield: { ...settings.value.nativeShield },
-    team: { showToolbar: false, columns: 2, teamColumns: 1, alignment: 'left', originalWidth: true },
-  });
-  return { settings, storage, events, draft, fail() { fail = true; } };
+  return { settings, storage, events, fail() { fail = true; } };
 }
 
-test('主题和页面整理立即预览，放弃时恢复且未写入存储', () => {
-  const { settings, storage, draft } = session();
-  settings.preview(draft());
-  assert.equal(settings.runtime.value.theme, 'dark');
-  assert.equal(settings.runtime.value.optimization.hideAds, false);
-  assert.equal(settings.runtime.value.team.showToolbar, false);
-  assert.equal(settings.value.theme, 'page');
-  assert.equal(storage.getItem(settingsKey), null);
-  settings.preview(null);
-  assert.equal(settings.runtime.value.theme, 'page');
-  assert.equal(settings.runtime.value.optimization.hideAds, true);
-  assert.equal(settings.runtime.value.team.showToolbar, true);
-  settings.dispose();
-});
-
-test('保存保留新设置，重新打开仍读取已保存选择', () => {
-  const { settings, storage, events, draft } = session();
-  const next = { ...settings.value, ...draft(), team: { ...settings.value.team, ...draft().team } };
-  settings.preview(draft());
-  settings.save(next);
-  settings.preview(null);
+test('写入后同步主题和页面整理，重新打开保留用户选择', () => {
+  const { settings, storage, events } = session();
+  const observed = [];
+  const unsubscribe = settings.runtime.subscribe(value => {
+    observed.push([value.theme, value.optimization.hideAds, value.team.showToolbar, storage.getItem(settingsKey)]);
+  });
+  settings.save({ ...settings.value, theme: 'dark',
+    optimization: { ...settings.value.optimization, hideAds: false },
+    team: { ...settings.value.team, showToolbar: false },
+  });
+  assert.deepEqual(observed.at(-1).slice(0, 3), ['dark', false, false]);
+  assert.equal(JSON.parse(observed.at(-1)[3]).theme, 'dark');
   const reopened = createSettings(storage, events);
   assert.equal(reopened.value.theme, 'dark');
   assert.equal(reopened.value.optimization.hideAds, false);
   assert.equal(reopened.value.team.showToolbar, false);
-  assert.equal(settings.runtime.value.theme, 'dark');
-  settings.dispose(); reopened.dispose();
+  unsubscribe(); settings.dispose(); reopened.dispose();
 });
 
-test('写入失败保留预览和保存前设置', () => {
-  const { settings, storage, draft, fail } = session();
-  settings.preview(draft()); fail();
+test('写入失败时保留原有存储和生效值', () => {
+  const { settings, storage, fail } = session();
+  settings.save({ ...settings.value, theme: 'light' });
+  const before = storage.getItem(settingsKey);
+  fail();
   assert.throws(() => settings.save({ ...settings.value, theme: 'dark' }), /空间不足/);
-  assert.equal(storage.getItem(settingsKey), null);
-  assert.equal(settings.value.theme, 'page');
-  assert.equal(settings.runtime.value.theme, 'dark');
-  settings.preview(null);
-  assert.equal(settings.runtime.value.theme, 'page');
+  assert.equal(storage.getItem(settingsKey), before);
+  assert.equal(settings.value.theme, 'light');
+  assert.equal(settings.runtime.value.theme, 'light');
   settings.dispose();
 });
 
-test('跨页更新后放弃草稿恢复最新保存值', () => {
-  const { settings, storage, events, draft } = session();
-  settings.preview(draft());
+test('跨页更新即时同步，后续修改保留另一页的选择', () => {
+  const { settings, storage, events } = session();
+  const observed = [];
+  const unsubscribe = settings.subscribe(value => observed.push(value.theme));
   storage.setItem(settingsKey, JSON.stringify({ ...settings.value, theme: 'light', accentColor: '#2255aa' }));
   const event = new Event('storage');
   Object.defineProperty(event, 'key', { value: settingsKey });
   events.dispatchEvent(event);
-  settings.preview(null);
-  assert.equal(settings.runtime.value.theme, 'light');
+  assert.deepEqual(observed, ['page', 'light']);
   assert.equal(settings.runtime.value.accentColor, '#2255aa');
-  settings.dispose();
+  settings.save({ ...settings.value, debugLogs: true });
+  const stored = JSON.parse(storage.getItem(settingsKey));
+  assert.equal(stored.theme, 'light');
+  assert.equal(stored.accentColor, '#2255aa');
+  assert.equal(stored.debugLogs, true);
+  unsubscribe(); settings.dispose();
+});
+
+test('旧分类入口定位到合并后的功能分区', () => {
+  const { resolveSettingsTarget } = load(path.join(__dirname, '../src/ui/settings-types.ts'));
+  for (const [legacy, section, anchor] of [
+    ['sound', 'playback', 'guanyu-sound-section'],
+    ['room', 'backpack', 'guanyu-room-section'],
+  ]) {
+    const result = resolveSettingsTarget(legacy);
+    assert.equal(result.section, section);
+    assert.equal(result.anchor, anchor);
+  }
 });
 
 test('旧多屏配置回填显示方式，退役菜单项不影响其他项与存储', () => {
@@ -124,35 +126,26 @@ test('旧多屏配置回填显示方式，退役菜单项不影响其他项与�
   settings.dispose(); reopened.dispose();
 });
 
-test('标签显示方式只预览自身，放弃及保存分别恢复和保留', () => {
-  const { settings, storage, events, draft } = session();
+test('立即保存标签显示方式，保留其他多屏偏好', () => {
+  const { settings, storage, events } = session();
   settings.save({ ...settings.value, multi: { ...settings.value.multi, centerLabels: false, useFollow: false, custom: [9999] } });
-  const before = storage.getItem(settingsKey);
-  settings.preview({ ...draft(), multi: { labelDisplay: 'hover' } });
-  assert.equal(settings.value.multi.labelDisplay, 'always');
-  assert.equal(settings.runtime.value.multi.labelDisplay, 'hover');
-  assert.equal(settings.runtime.value.multi.centerLabels, false);
-  assert.equal(settings.runtime.value.multi.useFollow, false);
-  assert.deepEqual(Array.from(settings.runtime.value.multi.custom), [9999]);
-  assert.equal(storage.getItem(settingsKey), before);
-  settings.preview(null);
-  assert.equal(settings.runtime.value.multi.labelDisplay, 'always');
   settings.save({ ...settings.value, multi: { ...settings.value.multi, labelDisplay: 'avatar' } });
+  assert.equal(settings.runtime.value.multi.labelDisplay, 'avatar');
   const reopened = createSettings(storage, events);
   assert.equal(reopened.value.multi.labelDisplay, 'avatar');
+  assert.equal(reopened.value.multi.centerLabels, false);
+  assert.equal(reopened.value.multi.useFollow, false);
+  assert.deepEqual(Array.from(reopened.value.multi.custom), [9999]);
   settings.dispose(); reopened.dispose();
 });
 
-test('标签显示方式保存失败保留预览与原设置', () => {
-  const { settings, storage, draft, fail } = session();
-  settings.preview({ ...draft(), multi: { labelDisplay: 'hover' } });
+test('标签显示方式保存失败时维持原来的标签', () => {
+  const { settings, storage, fail } = session();
   fail();
   assert.throws(() => settings.save({ ...settings.value, multi: { ...settings.value.multi, labelDisplay: 'hover' } }), /空间不足/);
   assert.equal(settings.value.multi.labelDisplay, 'always');
-  assert.equal(settings.runtime.value.multi.labelDisplay, 'hover');
-  assert.equal(storage.getItem(settingsKey), null);
-  settings.preview(null);
   assert.equal(settings.runtime.value.multi.labelDisplay, 'always');
+  assert.equal(storage.getItem(settingsKey), null);
   settings.dispose();
 });
 

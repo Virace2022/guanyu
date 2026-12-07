@@ -1,33 +1,44 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
   import { nativeShieldChoices, type NativeShieldOptions } from '../config/options';
-  let { value = $bindable(), status }: { value: NativeShieldOptions; status: string } = $props();
-  let details: HTMLDetailsElement;
-  let summary: HTMLElement;
+  import type { CommitSettings } from './settings-types';
+  import SettingCard from './SettingCard.svelte';
+
+  let { value, commit, status }: { value: NativeShieldOptions; commit: CommitSettings; status: string } = $props();
+  const total = nativeShieldChoices.length;
   const count = $derived(nativeShieldChoices.filter(choice => value[choice.key]).length);
+
   function selectAll(selected: boolean) {
-    value = Object.fromEntries(nativeShieldChoices.map(choice => [choice.key, selected])) as NativeShieldOptions;
+    const nativeShield = Object.fromEntries(nativeShieldChoices.map(choice => [choice.key, selected])) as NativeShieldOptions;
+    commit(current => ({ ...current, nativeShield }));
   }
-  onMount(() => {
-    const onEscape = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || !details.open) return;
-      event.preventDefault(); event.stopPropagation();
-      details.open = false; summary.focus({ preventScroll: true });
-    };
-    details.addEventListener('keydown', onEscape);
-    return () => details.removeEventListener('keydown', onEscape);
-  });
 </script>
 
-<section>
-  <h2 id="guanyu-shield-title">原生特效屏蔽</h2>
-  <details class="shield-select" bind:this={details}>
-    <summary bind:this={summary} aria-labelledby="guanyu-shield-title guanyu-shield-selection"><span id="guanyu-shield-selection">{count === nativeShieldChoices.length ? '全部屏蔽' : count ? `已选择 ${count} 项` : '不屏蔽'}</span><span class="muted">{count} / {nativeShieldChoices.length}</span><svg class="shield-chevron" aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m4 6 4 4 4-4" /></svg></summary>
-    <div class="shield-options">
-      <div class="shield-actions"><button class="button" onclick={() => selectAll(true)} disabled={count === nativeShieldChoices.length}>全选</button><button class="button" onclick={() => selectAll(false)} disabled={count === 0}>清空</button></div>
-      <div role="group" aria-labelledby="guanyu-shield-title">{#each nativeShieldChoices as choice (choice.key)}<label class="shield-option"><input type="checkbox" data-setting={`shield.${choice.key}`} bind:checked={value[choice.key]} /><span><strong>{choice.label}</strong><small>{choice.hint}</small></span></label>{/each}</div>
+<SettingCard title="官方特效屏蔽" badge={`已选 ${count} / ${total}`}>
+  <details class="gy-details" id="guanyu-shield">
+    <summary>
+      {count === total ? '已屏蔽全部 7 项官方特效' : count ? `已屏蔽 ${count} 项官方特效` : '未开启官方特效屏蔽'}
+      <svg class="gy-details-chevron" aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m4 6 4 4 4-4" /></svg>
+    </summary>
+    <div class="gy-details-body">
+      <div class="gy-actions">
+        <button class="gy-btn sm soft" onclick={() => selectAll(true)} disabled={count === total}>全选</button>
+        <button class="gy-btn sm" onclick={() => selectAll(false)} disabled={!count}>清空</button>
+      </div>
+      <div class="gy-check-grid" role="group" aria-label="官方特效屏蔽">
+        {#each nativeShieldChoices as choice (choice.key)}
+          <label class="gy-check-item">
+            <input type="checkbox" data-setting={`shield.${choice.key}`} checked={value[choice.key]} onchange={event => {
+              const checked = event.currentTarget.checked;
+              if (!commit(current => ({ ...current, nativeShield: { ...current.nativeShield, [choice.key]: checked } }))) {
+                event.currentTarget.checked = value[choice.key];
+              }
+            }} />
+            {choice.label}
+          </label>
+        {/each}
+      </div>
+      <p class="gy-help">进房时自动应用；在斗鱼菜单临时改动，下次进房恢复。</p>
+      {#if status}<p class="gy-help" role="status">{status}</p>{/if}
     </div>
   </details>
-  <p class="help">进入直播间时应用所选偏好；在原生菜单里的临时调整，下次进入时恢复。</p>
-  <p class="status" role="status">{status}</p>
-</section>
+</SettingCard>

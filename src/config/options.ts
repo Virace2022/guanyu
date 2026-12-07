@@ -32,14 +32,14 @@ export const nativeShieldDefaults = {
 };
 
 export type NativeShieldOptions = typeof nativeShieldDefaults;
-export const nativeShieldChoices: { key: keyof NativeShieldOptions; label: string; hint: string }[] = [
-  { key: 'allGift', label: '屏蔽全部礼物', hint: '屏蔽播放器内的礼物展示；下方送礼区域由“页面整理 → 隐藏礼物栏”控制。' },
-  { key: 'message', label: '屏蔽消息通知', hint: '屏蔽斗鱼原生消息通知；聊天中的活动或链接消息在“消息过滤”中设置。' },
-  { key: 'videoBroadcast', label: '屏蔽视频广播', hint: '单独屏蔽斗鱼的视频广播，与礼物展示、进场特效分别控制。' },
-  { key: 'smallGift', label: '屏蔽小礼物', hint: '屏蔽小礼物展示，可与“屏蔽全部礼物”分别设置。' },
-  { key: 'userEnter', label: '屏蔽进场特效', hint: '屏蔽用户进场动画；“谁谁谁来了”的文字提示在“消息过滤”中设置。' },
-  { key: 'audioGift', label: '屏蔽礼物音效', hint: '屏蔽礼物播放时的音效；直播声音与额外增益在“声音”中设置。' },
-  { key: 'barrageSkin', label: '屏蔽弹幕皮肤', hint: '屏蔽弹幕皮肤装饰；粉丝牌、等级等标记在“标记与装饰”中设置。' },
+export const nativeShieldChoices: { key: keyof NativeShieldOptions; label: string }[] = [
+  { key: 'allGift', label: '全部礼物特效' },
+  { key: 'smallGift', label: '小礼物特效' },
+  { key: 'userEnter', label: '进场动画特效' },
+  { key: 'audioGift', label: '礼物音效' },
+  { key: 'videoBroadcast', label: '视频广播横幅' },
+  { key: 'message', label: '官方系统通知' },
+  { key: 'barrageSkin', label: '弹幕皮肤装饰' },
 ];
 
 export type OptimizationOptions = typeof optimizationDefaults;

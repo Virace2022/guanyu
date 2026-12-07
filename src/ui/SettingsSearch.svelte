@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onMount } from 'svelte';
   import { highlightMatches, searchSettings, searchTerms, type SettingResult } from './settings-search';
 
   interface SearchRow { key: string; id: string; group: string; result?: SettingResult }
@@ -23,6 +24,14 @@
   const rows: SearchRow[] = $derived(treeGroups.flatMap(group => [group.header, ...(collapsed[group.id] ? [] : group.rows)]));
   const current = $derived(rows.find(row => row.key === selected) ?? rows.find(row => row.result) ?? rows[0]);
   const visible = $derived(active && expanded && terms.length > 0);
+
+  export function focus() { input.focus(); expanded = true; }
+
+  export function dismiss() {
+    if (!visible) return false;
+    expanded = false;
+    return true;
+  }
 
   function position() {
     if (!wrapper || !visible) return;
@@ -60,8 +69,8 @@
 
   function keydown(event: KeyboardEvent) {
     if (event.isComposing) return;
-    if (event.key === 'Escape' && visible) {
-      event.preventDefault(); event.stopPropagation(); expanded = false;
+    if (event.key === 'Escape' && dismiss()) {
+      event.preventDefault(); event.stopPropagation();
     } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       if (!terms.length) return;
       event.preventDefault();
@@ -89,6 +98,12 @@
     if (visible && !event.composedPath().includes(wrapper)) expanded = false;
   }
 
+  onMount(() => {
+    const observer = new ResizeObserver(position);
+    observer.observe(wrapper);
+    return () => observer.disconnect();
+  });
+
   $effect(() => {
     if (!active) { query = ''; expanded = false; collapsed = {}; selected = ''; }
   });
@@ -115,18 +130,19 @@
   {/each}
 {/snippet}
 
-<div class="settings-search" bind:this={wrapper} onfocusout={event => { if (!event.currentTarget.contains(event.relatedTarget as Node)) expanded = false; }}>
-  <label class="settings-search-field">
+<div class="gy-search-wrap" bind:this={wrapper} onfocusout={event => { if (!event.currentTarget.contains(event.relatedTarget as Node)) expanded = false; }}>
+  <div class="gy-search-box">
     <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" /><path d="m13 13 4 4" /></svg>
-    <input bind:this={input} type="text" role="combobox" aria-label="搜索设置" placeholder="搜索设置" autocomplete="off" spellcheck="false" aria-autocomplete="list" aria-haspopup="tree" aria-expanded={visible} aria-controls="guanyu-setting-results" aria-activedescendant={visible ? current?.id : undefined} value={query} oninput={change} onfocus={() => { expanded = true; }} onkeydown={keydown} />
-  </label>
-  {#if query}<button class="search-clear" aria-label="清空搜索" onclick={clear}>×</button>{/if}
-  <div class="settings-search-popup" popover="manual" bind:this={popup} style:left={`${left}px`} style:top={`${top}px`} style:width={`${width}px`} style:--search-height={`${height}px`}>
-    <p class="search-count" role="status">{count ? `找到 ${count} 项 · ${groups.length} 个分组` : '没有匹配的设置'}</p>
-    <ul id="guanyu-setting-results" role="tree" aria-label="设置搜索结果" class:empty={!count}>
+    <input bind:this={input} type="text" role="combobox" aria-label="搜索设置" placeholder="搜索设置…" autocomplete="off" spellcheck="false" aria-autocomplete="list" aria-haspopup="tree" aria-expanded={visible} aria-controls="guanyu-setting-results" aria-activedescendant={visible ? current?.id : undefined} value={query} oninput={change} onfocus={() => { expanded = true; }} onkeydown={keydown} />
+    {#if query}<button class="gy-search-clear" aria-label="清空搜索" onclick={clear}>×</button>
+    {:else}<kbd class="gy-search-kbd" aria-hidden="true">/</kbd>{/if}
+  </div>
+  <div class="gy-search-popup" popover="manual" bind:this={popup} style:left={`${left}px`} style:top={`${top}px`} style:width={`${width}px`} style:--search-height={`${height}px`}>
+    <p class="gy-search-meta" role="status">{count ? `找到 ${count} 项 · ${groups.length} 个分组` : '没有匹配的设置'}</p>
+    <ul id="guanyu-setting-results" class="gy-search-list" role="tree" aria-label="设置搜索结果" class:empty={!count}>
       {#each treeGroups as group (group.id)}
-        <li id={group.header.id} class="search-result-group" role="treeitem" aria-expanded={!collapsed[group.id]} aria-selected={current?.key === group.header.key} aria-labelledby={`${group.header.id}-title`}>
-          <button type="button" class="search-group-toggle" class:active={current?.key === group.header.key} aria-expanded={!collapsed[group.id]} aria-controls={`${group.header.id}-items`} tabindex="-1" onpointermove={() => { selected = group.header.key; }} onmousedown={event => event.preventDefault()} onclick={() => toggle(group.id)} onkeydown={keydown}>
+        <li id={group.header.id} class="gy-search-group" role="treeitem" aria-expanded={!collapsed[group.id]} aria-selected={current?.key === group.header.key} aria-labelledby={`${group.header.id}-title`}>
+          <button type="button" class="gy-search-group-head" class:active={current?.key === group.header.key} aria-expanded={!collapsed[group.id]} aria-controls={`${group.header.id}-items`} tabindex="-1" onpointermove={() => { selected = group.header.key; }} onmousedown={event => event.preventDefault()} onclick={() => toggle(group.id)} onkeydown={keydown}>
             <span id={`${group.header.id}-title`}>{@render highlighted(group.path)}</span>
             <small>{group.items.length}</small>
             <svg class:collapsed={collapsed[group.id]} viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m4 6 4 4 4-4" /></svg>
@@ -135,9 +151,9 @@
             <ul id={`${group.header.id}-items`} role="group" class="search-group-items">
               {#each group.rows as row (row.key)}
                 <li id={row.id} role="treeitem" aria-selected={current?.key === row.key}>
-                  <button type="button" class="search-result" class:active={current?.key === row.key} tabindex="-1" onpointermove={() => { selected = row.key; }} onmousedown={event => event.preventDefault()} onclick={() => pick(row.result)} onkeydown={keydown}>
+                  <button type="button" class="gy-search-item" class:active={current?.key === row.key} tabindex="-1" onpointermove={() => { selected = row.key; }} onmousedown={event => event.preventDefault()} onclick={() => pick(row.result)} onkeydown={keydown}>
                     <strong>{@render highlighted(row.result.title)}</strong>
-                    <small>{@render highlighted(row.result.description)}</small>
+                    {#if row.result.description}<small>{@render highlighted(row.result.description)}</small>{/if}
                   </button>
                 </li>
               {/each}

@@ -1,11 +1,11 @@
 * {
   scrollbar-width: thin;
-  scrollbar-color: color-mix(in srgb, var(--accent, #ff5d23) 48%, var(--muted, #8a9c91)) transparent;
+  scrollbar-color: color-mix(in srgb, var(--muted, #858a99) 40%, transparent) transparent;
 }
-*::-webkit-scrollbar { width: 7px; height: 7px; }
+*::-webkit-scrollbar { width: 6px; height: 6px; }
 *::-webkit-scrollbar-track, *::-webkit-scrollbar-corner { background: transparent; }
 *::-webkit-scrollbar-thumb {
-  background: color-mix(in srgb, var(--accent, #ff5d23) 48%, var(--muted, #8a9c91));
-  border-radius: 8px;
+  background: color-mix(in srgb, var(--muted, #858a99) 36%, transparent);
+  border-radius: 99px;
 }
-*::-webkit-scrollbar-thumb:hover { background: var(--accent, #ff5d23); }
+*::-webkit-scrollbar-thumb:hover { background: color-mix(in srgb, var(--accent, #ff5d23) 60%, var(--muted, #858a99)); }

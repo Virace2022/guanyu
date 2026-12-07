@@ -95,8 +95,8 @@ export function start(firstStreamQuality?: FirstStreamQuality) {
     soundSettings: { label: () => '声音设置', run: () => settingsWindow.open('sound') },
     optimizationSettings: { label: () => '页面整理设置', run: () => settingsWindow.open('optimization') },
     barrageSettings: { label: () => '弹幕与特效设置', run: () => settingsWindow.open('barrage') },
-    teamSettings: { label: () => '团播设置', run: () => settingsWindow.open('team') },
-    multiSettings: { label: () => '多屏设置', run: () => settingsWindow.open('multi') },
+    teamSettings: { label: () => '团播助手设置', run: () => settingsWindow.open('team') },
+    multiSettings: { label: () => '官方多屏设置', run: () => settingsWindow.open('multi') },
     menuSettings: { label: () => '右键菜单设置', run: () => settingsWindow.open('menu') },
     signSettings: { label: () => '每日任务', run: () => settingsWindow.open('sign') },
   };

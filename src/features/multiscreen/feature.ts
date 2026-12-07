@@ -36,8 +36,11 @@ export function createMultiscreen(settings: SettingsStore, team: TeamController,
   const quality = createMultiQuality(createNativeMultiQuality(() => backend.native, refreshMain));
   const screens = createScreens(() => backend.native, id => backend.rooms.rooms.get(id));
   const labels = mountMultiscreenLabels(() => backend.native, audio, quality, id => backend.rooms.rooms.get(id), screens.open);
-  const stop = settings.subscribe(value => { backend.configure(value.multi); audioHost.apply(value.multi); });
-  const stopPreview = settings.runtime.subscribe(value => labels.apply(value.multi));
+  const stop = settings.subscribe(({ multi }) => {
+    backend.configure(multi);
+    audioHost.apply(multi);
+    labels.apply(multi);
+  });
   async function open() {
     if (!settings.value.multi.enabled) throw new Error('请先在多屏设置中开启增强');
     backend.connect();
@@ -55,7 +58,7 @@ export function createMultiscreen(settings: SettingsStore, team: TeamController,
     remove: (id: number) => backend.native.remove(id),
     audio, quality, screens,
     replace(id: number) { prompt(id); },
-    dispose() { stop(); stopPreview(); labels.dispose(); screens.dispose(); quality.dispose(); audioHost.dispose(); backend.close(); style.parentNode?.removeChild(style); },
+    dispose() { stop(); labels.dispose(); screens.dispose(); quality.dispose(); audioHost.dispose(); backend.close(); style.parentNode?.removeChild(style); },
   };
 }
 export type MultiscreenController = ReturnType<typeof createMultiscreen>;

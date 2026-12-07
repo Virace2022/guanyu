@@ -84,7 +84,7 @@ export function createTeam(source: TeamSourceStore, storage: Storage, events: Wi
     await task;
     if (pending === task) pending = null;
   }
-  function savePreferences() { storage.setItem(preferencesKey, JSON.stringify({ grouped, modes, showRoomIds })); }
+  function savePreferences(nextModes = modes) { storage.setItem(preferencesKey, JSON.stringify({ grouped, modes: nextModes, showRoomIds })); }
   function setShowRoomIds(next: boolean) {
     storage.setItem(preferencesKey, JSON.stringify({ grouped, modes, showRoomIds: next }));
     showRoomIds = next; state.set({ ...state.value, showRoomIds });
@@ -100,7 +100,9 @@ export function createTeam(source: TeamSourceStore, storage: Storage, events: Wi
   }
   function setDetection(mode: Detection) {
     if (!activity) return;
-    modes = { ...modes, [activity]: mode }; savePreferences();
+    const next = { ...modes, [activity]: mode };
+    savePreferences(next);
+    modes = next;
     state.set({ ...state.value, preview: false, previewMembers: false }); updateSource(); schedule();
   }
   function setPreview(enabled: boolean, members = state.value.previewMembers) {

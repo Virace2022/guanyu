@@ -24,13 +24,13 @@
 | `src/config/` | 默认值、校验、持久化和跨页通知 |
 | `src/adapters/douyu/` | DOM、React Fiber、Webpack、官方服务和接口 |
 | `src/features/` | 功能状态、业务规则、请求和调度 |
-| `src/ui/` | 设置草稿、编辑器、即时操作、提示与显式样式 |
+| `src/ui/` | 即时设置、编辑器、即时操作、提示与显式样式 |
 
 业务控制器通过适配层使用原生能力，UI 订阅状态并调用操作。设置窗口可以卸载，业务状态继续存在。选择器、服务发现和页面结构差异集中在适配层，不使用固定 Webpack 模块编号。
 
 ## 状态与存储
 
-`createState` 提供轻量订阅。已保存配置、编辑草稿和本页运行状态分别持有，UI 控件不充当状态源。`SettingsStore.runtime` 合并已保存值与可撤回的显示预览，页面整理、弹幕和团播布局订阅此状态；签到、播放初始化等仍订阅已保存值。保存成功才写存储并清除预览，写入失败保留草稿；放弃或卸载窗口撤回预览，恢复最新保存值。
+`createState` 提供轻量订阅。设置和本页运行状态独立持有。设置窗口基于当前设置构造完整配置，校验并写入 `guanyu:settings:v1` 后通知订阅者。`SettingsStore.runtime` 与 `SettingsStore.subscribe` 订阅同一状态。存储事件同步控件和功能，未提交的数字输入留在各自控件。
 
 整条弹幕过滤在保存后才更新，避免预览期间丢弃后续消息。标记与进场提示通过显示样式预览，可在放弃时恢复。
 
@@ -169,7 +169,7 @@ flv.js 1.6.2 从固定 jsDelivr npm 地址按需加载，HLS 使用斗鱼 SDK。
 
 ## 生命周期与样式
 
-`Settings.debugLogs` 默认 false，经普通设置草稿保存后控制观鱼的详细信息日志；`diagnostics.setVerbose` 只改变控制台信息输出，错误收集、通知和功能调度独立运行。登录未就绪的 `loginRequired` 作为等待传播，不写入新的逐房失败记录；读取历史同类等待记录时恢复等待视图，写回仍遵守账号任务锁。
+`Settings.debugLogs` 默认 false，即时保存后控制观鱼的详细信息日志；`diagnostics.setVerbose` 只改变控制台信息输出，错误收集、通知和功能调度独立运行。登录未就绪的 `loginRequired` 作为等待传播，不写入新的逐房失败记录；读取历史同类等待记录时恢复等待视图，写回仍遵守账号任务锁。
 
 每项功能明确启动、配置变化、宿主重建和释放路径。后台业务与窗口生命周期分离；播放器与请求按功能自身的暂停/恢复契约组织，不全局伪造页面可见性。
 
@@ -179,7 +179,7 @@ flv.js 1.6.2 从固定 jsDelivr npm 地址按需加载，HLS 使用斗鱼 SDK。
 
 `ui/modal.ts` 在自有窗口的 ShadowRoot 统一隔离 keydown、keypress 与 keyup，避免官方快捷键把经 Shadow DOM 重定向的宿主当成非输入区域；窗口释放时移除监听，不写入官方快捷键配置。`SettingsIcon.svelte` 统一分类导航的线形图标，文字主题色通过 `--accent-text` 随浅深主题适配，品牌图形继续使用原始主题色。
 
-设置搜索由 `ui/settings-options.ts` 共享常规选项文案，原生屏蔽项在 `config/options.ts` 共享名称与用途说明。`ui/settings-search.ts` 合并分类、分区、特殊控件与菜单动作，按导航顺序和分区执行本地筛选与分组；分类和分区名称参与各成员匹配。`SettingsSearch.svelte` 使用 combobox、分组树与窗口内的原生 popover 展示结果，持有搜索词、折叠状态和键盘选中项，关键词变化重置折叠状态；`Settings.svelte` 负责切换分类、展开折叠项、滚动与短暂高亮，不额外挂载隐藏设置页，也不改变设置草稿。
+设置搜索由 `ui/settings-options.ts` 共享常规选项文案，官方特效屏蔽项在 `config/options.ts` 共享名称。`ui/settings-search.ts` 合并分类、分区、特殊控件与菜单动作，按导航顺序和分区执行本地筛选与分组；分类和分区名称参与各成员匹配。`SettingsSearch.svelte` 使用 combobox、分组树与窗口内的原生 popover 展示结果，持有搜索词、折叠状态和键盘选中项，关键词变化重置折叠状态；`Settings.svelte` 负责切换分类、展开折叠项、滚动与短暂高亮，不额外挂载隐藏设置页，搜索跳转不写入配置。
 
 ## 构建与分发
 

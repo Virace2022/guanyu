@@ -11,7 +11,7 @@ export function syncSignLogs({ sign }: Settings) {
 
 export function configureFeatureLogs(settings: SettingsStore) {
   function sync() {
-    const saved = settings.value, preview = settings.runtime.value;
+    const saved = settings.value;
     diagnostics.setVerbose(saved.debugLogs);
     const room = location.pathname !== '/member/cp/getFansBadgeList';
     diagnostics.enable('theme', '通用', '外观主题');
@@ -25,10 +25,10 @@ export function configureFeatureLogs(settings: SettingsStore) {
     ]) diagnostics.enable(id!, category!, name!, room);
     diagnostics.enable('room.api', '房间信息', '房间资料接口', room && (saved.playback.autoWebFullscreen || saved.room.duration || saved.room.guild || saved.room.lastLive));
     diagnostics.enable('backpack.api', '背包与权益', '资料接口', room && Object.entries(saved.backpack).some(([key, value]) => key !== 'glowCount' && !!value));
-    options('optimization', '页面整理', { hideAds: '隐藏页面广告', hideTopBanner: '隐藏顶图', hideRoomExtras: '隐藏下方内容', hideGiftBar: '隐藏礼物栏', hidePk: '隐藏 PK 条', hideActivities: '隐藏活动浮窗', collapseChat: '收起聊天活动区', autoHideHeader: '顶栏自动显隐' }, preview.optimization);
-    options('barrage', '弹幕与特效', { fans: '隐藏粉丝牌', diamond: '隐藏钻粉后缀', noble: '隐藏贵族标记', level: '隐藏等级', other: '隐藏其他标记', suffix: '隐藏弹幕后缀', enter: '隐藏进场提示' }, preview.barrage);
+    options('optimization', '页面整理', { hideAds: '隐藏页面广告', hideTopBanner: '隐藏顶图', hideRoomExtras: '隐藏下方内容', hideGiftBar: '隐藏礼物栏', hidePk: '隐藏 PK 条', hideActivities: '隐藏活动浮窗', collapseChat: '收起聊天活动区', autoHideHeader: '顶栏自动显隐' }, saved.optimization);
+    options('barrage', '弹幕与特效', { fans: '隐藏粉丝牌', diamond: '隐藏钻粉后缀', noble: '隐藏贵族标记', level: '隐藏等级', other: '隐藏其他标记', suffix: '隐藏弹幕后缀', enter: '隐藏进场提示' }, saved.barrage);
     diagnostics.enable('barrage.linked', '弹幕与特效', '过滤活动及链接消息', room && saved.barrage.linked);
-    options('shield', '弹幕与特效', Object.fromEntries(nativeShieldChoices.map(item => [item.key, item.label])), preview.nativeShield);
+    options('shield', '弹幕与特效', Object.fromEntries(nativeShieldChoices.map(item => [item.key, item.label])), saved.nativeShield);
     options('playback', '播放', { autoWebFullscreen: '自动网页全屏', highestQuality: '自动最高画质', volumeWheel: '滚轮音量', keepBackgroundVideo: '后台保持视频流', keepViolationPlayback: '整改期间继续播放' }, saved.playback);
     diagnostics.enable('playback.switch', '播放', '平滑切换', room);
     options('room', '房间信息', { duration: '开播时长', guild: '公会资料', lastLive: '上次开播' }, saved.room);
@@ -40,11 +40,11 @@ export function configureFeatureLogs(settings: SettingsStore) {
     options('multi', '多屏', { useFollow: '关注候选', compact: '紧凑选房', independentVolume: '独立音量', centerLabels: '集中标签' }, saved.multi, room && saved.multi.enabled);
     diagnostics.enable('multi.labels', '多屏', '主播标签', room && saved.multi.enabled);
     diagnostics.enable('multi.quality', '多屏', '逐路画质', room && saved.multi.enabled);
-    options('team', '团播', { showToolbar: '团播工具条', autoRefresh: '刷新开播状态' }, preview.team);
+    options('team', '团播', { showToolbar: '团播工具条', autoRefresh: '刷新开播状态' }, saved.team);
     diagnostics.enable('menu', '右键菜单', '播放器菜单', room && saved.playerMenu.length > 0);
     diagnostics.enable('menu.roomInfo', '右键菜单', '主播配置信息', room && saved.playerMenu.includes('roomInfo'));
     syncSignLogs(saved);
   }
-  const stopPreview = settings.runtime.subscribe(sync), stopSaved = settings.subscribe(sync);
-  return () => { stopPreview(); stopSaved(); diagnostics.stop(); };
+  const stop = settings.subscribe(sync);
+  return () => { stop(); diagnostics.stop(); };
 }

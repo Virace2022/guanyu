@@ -94,7 +94,7 @@ export function createSign(settings: SettingsStore, roomId: (() => string) | und
       const uid = accountId();
       try {
         if (!uid) { notice = '请先登录斗鱼'; publish(); return; }
-        if (!settings.value.sign.enabled) { notice = '签到已关闭，请开启并保存后再检查'; publish(); return; }
+        if (!settings.value.sign.enabled) { notice = '每日任务已关闭，请开启后再检查'; publish(); return; }
         retryAccount();
         runner.submit(uid);
         diagnostics.report('sign', 'applied', '已提交手动检查请求', '检查请求');
