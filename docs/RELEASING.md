@@ -87,7 +87,9 @@ git tag "v$releaseVersion"
 git push origin "v$releaseVersion"
 ```
 
-tag 工作流核对版本与 main 归属，运行全部现有契约检查和一次构建；先准备带四个附件的 Release 草稿，再发布 npm，最后公开 Release 并标为 latest。CI 不回写源码、版本或 tag。GitHub Release 使用自动生成的更新说明。公开后运行 `npm run release:verify`，并根据实测结果维护 README 安装入口；CDN 缓存未更新时不得报告该渠道通过。
+tag 工作流核对版本与 main 归属，运行全部现有契约检查和一次构建。先准备带四个附件的 Release 草稿，再发布 npm，最后公开 Release 并标为 latest。CI 不回写源码、版本或 tag。GitHub Release 使用自动生成的更新说明。公开后运行 `npm run release:verify`，并根据实测结果维护 README 安装入口。CDN 缓存未更新时不得报告该渠道通过。
+
+发布任务成功后，当前 tag 仍为最新正式版时，工作流按版本号保留最近三个正式 GitHub Release，删除更早的正式 Release 及其附件。Git tag 和 npm 包历史继续提供旧版源码和发布包。清理失败记录在独立步骤，可重跑最新版本的工作流，或等下一次发布重试。本地运行 `node scripts/prune-releases.mjs` 可预览保留与清理名单。
 
 ## 失败与重跑
 
@@ -96,4 +98,5 @@ tag 工作流核对版本与 main 归属，运行全部现有契约检查和一�
 - 整包取消发布后，npm 要求等待 24 小时才能再次发布同名包。冷却结束后先恢复包并核对 Trusted Publisher，再重跑原工作流；尚未发布的正式版本无需仅因等待而递增。规则见 [npm unpublish policy](https://docs.npmjs.com/policies/unpublish/)。
 - npm 已成功时，重跑核对 registry 的 `dist.integrity` 与当前 tgz；相同则跳过上传，不同则停止并要求新版本。
 - 已公开的 Release 核对四个附件的 SHA-256，不覆盖。草稿阶段可重传附件，再继续未完成步骤。
+- 从启用保留规则的版本起，重跑已清理的旧版发布任务时，如果 npm 已有同版包且 GitHub 已发布更新正式版，保留当前 latest，跳过重建旧 Release。
 - 错误代码通过新版本修复，不覆盖同版本，也不依靠删除 npm 历史版本来重新发布。

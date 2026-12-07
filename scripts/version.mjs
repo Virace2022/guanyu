@@ -22,6 +22,11 @@ export function parseVersion(value) {
   return { version: value, year, stamp, sequence };
 }
 
+/** @param {ReturnType<typeof parseVersion>} left @param {ReturnType<typeof parseVersion>} right */
+export function compareVersions(left, right) {
+  return left.year - right.year || left.stamp - right.stamp || left.sequence - right.sequence;
+}
+
 /** 仅在准备新版本时递增，普通构建重复使用已保存版本。
  * @param {string} previous
  * @param {Date} [now]

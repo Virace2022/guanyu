@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import {
   packageName, registry, releaseFiles, repository, tag, tarballFile, version,
 } from './release-config.mjs';
-import { checkTag } from './version.mjs';
+import { checkTag, compareVersions, parseVersion } from './version.mjs';
 
 checkTag(version, process.env.GITHUB_REF_NAME);
 if (process.env.GITHUB_REPOSITORY !== repository) {
@@ -31,19 +31,37 @@ if (npmResponse.ok) {
   throw new Error(`查询 npm 已发布版本失败：HTTP ${npmResponse.status}`);
 }
 
-const releaseResponse = await fetch(`https://api.github.com/repos/${repository}/releases/tags/${tag}`, {
-  headers: {
-    Accept: 'application/vnd.github+json', Authorization: `Bearer ${token}`,
-    'X-GitHub-Api-Version': '2022-11-28',
-  },
-  signal: AbortSignal.timeout(30000),
-});
+/** @param {string} path */
+function getRelease(path) {
+  return fetch(`https://api.github.com/repos/${repository}/releases/${path}`, {
+    headers: {
+      Accept: 'application/vnd.github+json', Authorization: `Bearer ${token}`,
+      'X-GitHub-Api-Version': '2022-11-28',
+    },
+    signal: AbortSignal.timeout(30000),
+  });
+}
+
+const releaseResponse = await getRelease(`tags/${tag}`);
 if (!releaseResponse.ok && releaseResponse.status !== 404) {
   throw new Error(`查询 GitHub Release 失败：HTTP ${releaseResponse.status}`);
 }
 const previousRelease = releaseResponse.ok
   ? /** @type {{ draft: boolean, assets: { name: string, digest: string | null }[] }} */ (await releaseResponse.json())
   : null;
+
+if (npmPublished && !previousRelease) {
+  const latestResponse = await getRelease('latest');
+  if (latestResponse.ok) {
+    const { tag_name: latestTag } = /** @type {{ tag_name: string }} */ (await latestResponse.json());
+    if (compareVersions(parseVersion(version), parseVersion(latestTag.slice(1))) < 0) {
+      console.info(`[观鱼] ${tag} 已发布到 npm，GitHub 已有更新版本 ${latestTag}，跳过重建旧 Release`);
+      process.exit(0);
+    }
+  } else if (latestResponse.status !== 404) {
+    throw new Error(`查询 GitHub 最新 Release 失败：HTTP ${latestResponse.status}`);
+  }
+}
 const assets = releaseFiles.map(file => `dist/${file}`);
 
 /** @param {string[]} args */

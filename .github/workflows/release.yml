@@ -43,3 +43,8 @@ jobs:
         run: npm run release:publish
         env:
           GH_TOKEN: ${{ github.token }}
+      - name: 保留最近三个正式 Release
+        continue-on-error: true
+        run: node scripts/prune-releases.mjs --apply
+        env:
+          GH_TOKEN: ${{ github.token }}
